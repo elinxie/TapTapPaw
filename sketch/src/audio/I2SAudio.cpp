@@ -71,9 +71,15 @@ void DACOutput::start(uint32_t sample_rate)
         .tx_desc_auto_clear = true,
         .fixed_mclk = 0};
     //install and start i2s driver
+    // retry: under heap pressure (GIF widget) the DMA buffers can fail to allocate once and succeed a moment later
     esp_err_t res = i2s_driver_install(m_i2s_port, &i2s_config, 0, NULL);
+    for (int attempt = 1; res != ESP_OK && attempt < 4; attempt++) {
+        log_e("i2s_driver_install failed: %d (attempt %d)\n", res, attempt);
+        vTaskDelay(pdMS_TO_TICKS(30));
+        res = i2s_driver_install(m_i2s_port, &i2s_config, 0, NULL);
+    }
     if (res != ESP_OK) {
-        log_e("i2s_driver_install failed: %d\n", res);
+        log_e("i2s_driver_install gave up: %d\n", res);
     }
     // enable the DAC channels
     // Use only DAC2 (GPIO26). DAC1 (GPIO25) is used by touch SCLK on CYD.
