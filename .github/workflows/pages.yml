@@ -1,0 +1,40 @@
+# Publishes web-sync/index.html from main to the root of gh-pages (the live Web Sync page).
+# firmware.yml writes only firmware/ on gh-pages; this writes only index.html.
+name: Publish page
+
+on:
+  push:
+    branches: [main]
+    paths: [web-sync/index.html, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gh-pages-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: pages
+      - name: Copy page
+        run: cp src/web-sync/index.html pages/index.html
+      - name: Push to gh-pages
+        working-directory: pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git diff --cached --quiet && { echo "page unchanged"; exit 0; }
+          git commit -m "page: publish web-sync/index.html from main (${GITHUB_SHA::7})"
+          for i in 1 2 3; do git pull --rebase origin gh-pages && git push origin HEAD:gh-pages && exit 0; sleep 5; done
+          exit 1
