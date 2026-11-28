@@ -49,6 +49,15 @@ git -C /tmp/ttp-pages commit -am "Update web-sync page" && git -C /tmp/ttp-pages
 git worktree remove /tmp/ttp-pages
 ```
 
+After copying, set `PAGE_BRANCH` in the `ABOUT_PAGE` block near the end of the script to `'gh-pages'` (the copy would otherwise keep the source
+branch name), for example `sed -i "s/PAGE_BRANCH: *'[^']*'/PAGE_BRANCH: 'gh-pages'/" /tmp/ttp-pages/index.html` before the commit.
+
+The page has an **About this page** strip at the bottom (collapsed). It shows the branch and build the file was made from, **Check for update**
+(asks the public GitHub API for the newest commit on that branch; no sign-in, 60 requests per hour per network), **Refresh page** (reloads
+without the cache; it asks first if the board is connected or something is being sent; saved layouts and sounds are never cleared) and links
+to the repository, the file, history, pull requests, **Edit in the browser** (github.dev, nothing to install) and a new issue. Branch, path,
+repository and build id are in the one `ABOUT_PAGE` object; update `BUILD` and `BUILT_AT` when you publish a new copy.
+
 ### Widget builder (packets `0x0B`-`0x11`)
 
 The **Widget builder** section designs the board's home screen: pages of widgets, backgrounds, templates, export/import, and
@@ -90,7 +99,38 @@ pomodoro end, reminder and four button sounds. For each slot:
 
 **Check board** asks the board which slots hold a custom sound (and how big) and shows the free storage, which pictures share. Names of
 sounds are remembered per browser for the sounds it sent; a sound sent from somewhere else shows as "sent from somewhere else".
-The audio itself is not kept in the browser: the board is the store (choose the file again to change a sound).
+By default the audio itself is not kept in the browser: the board is the store (choose the file again to change a sound). The sound
+library below is the exception: sounds you accept from a library search are also kept in the browser (see next section).
+
+#### Search a sound library
+
+**Search a sound library** (in the Sounds section) looks up free sounds without leaving the page. Type a query (duck quack, cat meow,
+click), pick a source and press Search. Each result shows title, author, license, duration and a Play button. **Download** saves the original file to your computer (Play previews it). **Use for slot** downloads
+the file in the browser and opens it in the same editor as **Choose file** (cut, trim silence, loudness, quality), so nothing changes
+about what is sent to the board.
+
+- **Openverse** (default, `api.openverse.org`, no key) searches CC0 and public-domain audio (mostly Freesound). Tick *also allow CC BY /
+  BY-SA* to include sounds that need credit. **Wikimedia Commons** is a fallback source (free licenses only, fewer sound effects).
+- Some hosts block downloads from a web page (CORS). Those rows say "blocked, download manually" and link to the source page; save the
+  file and use **Choose file**. HTTP 429 means the anonymous rate limit was hit: wait (the message shows the wait when the server
+  says it) and search again. The last results per query are cached in memory.
+- **My library** lists every sound you accepted from a search, with title, source, author, license, slot and date, and keeps the
+  converted WAV in the browser's IndexedDB (a few hundred KB at most). **Preview**, **Download WAV** (the converted file the board gets), **Put in slot** (send it to the board again, for
+  example after a reflash or erase), **Remove**, **Export JSON** / **Import JSON** (backup, imported WAVs are validated) and **Copy
+  credits** (author and license text for sounds that need attribution).
+- Browser storage is per site: the library lives under `elinxie.github.io` for this browser profile and is lost if site data is
+  cleared. Export JSON is the backup. No account, key or token is used and nothing is uploaded anywhere except the search and download
+  requests to the chosen source.
+
+**End padding (on by default).** The board stops its audio driver as soon as the last sample is queued, and the driver holds about
+4096 frames (0.26 s at 16 kHz, 0.5 s at 8 kHz) that are then lost. Without padding the last quarter second of every sound is cut and a
+sound shorter than that is silent or just a click. The editor adds 5120 frames of silence (10 KB) at the end so the whole sound plays;
+untick it only if you know the sound has its own silent tail.
+
+**Sound EQ in the log.** When you press Use, the page logs a line such as `sound Pet tap <- "quack": ... EQ ▁▁▂▇▁▁▁▁ (125/250/500/1k/2k/3k/4k/8k Hz)
+peak 90%, level -7 dB, first sound at 0 ms, 320 ms of silence at the end ... board plays all of it`. It shows the level, an 8-band
+spectrum of what will be sent, whether the sound is silent, and how much of the end the board would cut. The same line is under the
+editor's Result. It describes the file sent, not the speaker output.
 
 Button sounds: select a Button widget in the builder and set **Press sound** to Custom 1..4. The layout then needs firmware
 feature level 3; the page checks before sending.

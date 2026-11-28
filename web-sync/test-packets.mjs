@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
-const code = html.split('<script>')[1].split('// ---- UI ----')[0];
+const code = html.split('<script>').find((p) => p.includes('// ---- UI ----')).split('// ---- UI ----')[0];
 const lib = new Function(code + '; return { pkt, statusPacket, weatherPacket, settingsPacket, moodPacket, sourcePacket, firmwareRequest, musicPacket, classify, SRC_WEB, keymapPacket, KEY_ACTIONS, KEY_SLOTS, DEFAULT_KEYMAP, b64url, pkceChallenge, spotifyInfo, wifiPacket, locationPacket, datePacket };')();
 const arr = (u8) => Array.from(u8);
 

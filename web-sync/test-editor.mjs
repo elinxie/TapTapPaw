@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
-const code = html.split('<script>')[1].split('// ---- UI ----')[0];
+const code = html.split('<script>').find((p) => p.includes('// ---- UI ----')).split('// ---- UI ----')[0];
 const lib = new Function(code + '; return { pkt, LAYOUT, WIDGET_DEFS, TEMPLATES, SAMPLE, PREVIEW_ART, createEditor, validateLayout, layoutFromState };')();
 const { LAYOUT, WIDGET_DEFS, TEMPLATES, createEditor, validateLayout } = lib;
 const TYPES = Object.keys(WIDGET_DEFS);

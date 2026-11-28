@@ -83,6 +83,10 @@
   #sndTable td.sn { min-width:120px; } #sndTable td.ss { color:var(--mute); }
   #sndTable button { padding:3px 8px; font-size:12px; margin:1px 2px 1px 0; }
   #sndEditor { margin-top:10px; } #sndEditor input[type=range] { width:260px; }
+  #libBox { margin-top:12px; border-top:1px solid #322b3a; padding-top:8px; } #libBox summary { cursor:pointer; color:var(--acc); font-weight:600; }
+  .libItem { display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:6px 0; border-top:1px solid #322b3a; font-size:13px; }
+  .libItem .t { flex:1 1 220px; min-width:0; overflow-wrap:anywhere; } .libItem button, .libItem select { padding:3px 8px; font-size:12px; }
+  .lic { display:inline-block; padding:0 6px; border-radius:9px; font-size:11px; background:#3a3243; color:var(--fg); } .lic.free { background:#1f4d36; } .lic.attr { background:#5a4a1e; }
   #sndWave { width:100%; height:80px; background:#0e0c12; border-radius:6px; display:block; margin:6px 0; }
 </style>
 </head>
@@ -210,11 +214,23 @@
       <div class="row">
         <label style="min-width:0"><input type="checkbox" id="sndTrim" checked> trim silence</label>
         <label style="min-width:0"><input type="checkbox" id="sndNorm" checked> make it loud</label>
+        <label style="min-width:0" title="The board stops its audio driver the moment the last sample is queued, so the last 0.25-0.5 s of every sound is lost and a short sound can vanish. A little silence at the end (10 KB) makes the whole sound play."><input type="checkbox" id="sndPad" checked> end padding (10 KB)</label>
         <label style="min-width:0">Quality <select id="sndRate"><option value="16000">16 kHz (best)</option><option value="11025">11 kHz</option><option value="8000">8 kHz (smallest)</option></select></label>
       </div>
       <div class="mute" id="sndInfo"></div>
       <div class="row"><button class="ghost" id="sndPlay">Preview</button><button class="ghost" id="sndStop">Stop</button><button id="sndUseSend">Use and send to board</button><button class="ghost" id="sndUse">Use (send later)</button><button class="ghost" id="sndCancel">Cancel</button></div>
     </div>
+    <details id="libBox" open>
+      <summary>Search a sound library (Openverse or Wikimedia Commons)</summary>
+      <div class="mute" style="margin:6px 0">Free sounds from Openverse (mostly Freesound) or Wikimedia Commons. By default only CC0 / public domain; tick the box to also allow CC BY (credit is saved with the sound). Type what you want, listen, pick a slot, press Use: it opens in the editor above. The sound, its author and its license are remembered in My library. Nothing here needs an account or a key.</div>
+      <div class="row"><input type="text" id="libQ" placeholder="duck quack, cat meow, click..." style="flex:1 1 220px;width:auto"><button id="libGo">Search</button> <label style="min-width:0">for slot <select id="libSlot"></select></label></div>
+      <div class="row"><label style="min-width:0">Source <select id="libSrc"><option value="openverse">Openverse</option><option value="commons">Wikimedia Commons</option></select></label> <label style="min-width:0"><input type="checkbox" id="libBy"> also allow CC BY / BY-SA (credit required)</label></div>
+      <div class="mute" id="libState"></div>
+      <div id="libResults"></div>
+      <h3 style="margin:14px 0 4px;font-size:14px">My library <span class="mute" id="libStore"></span></h3>
+      <div class="row"><button class="ghost" id="libExport">Export JSON</button><button class="ghost" id="libImport">Import JSON</button><button class="ghost" id="libCredits" title="Copy author and license lines for every sound">Copy credits</button></div>
+      <div id="libMine"></div>
+    </details>
     <div class="row sendrow"><button class="ghost" id="sndCheck" title="Ask the board which sounds it has">Check board</button><button id="sndSendAll" class="ghost">Send all not yet sent</button><progress id="sndProg" max="1" value="0" hidden></progress> <span id="sndState" class="mute"></span></div>
     <div class="note">The board plays WAV only: the page does the conversion in your browser, nothing is uploaded anywhere else. Sounds longer than the free space allows are refused before sending. A custom sound for the weather slots replaces the original every time the weather changes; for Pet tap, Pomodoro end, Reminder and the button sounds it replaces the built-in beep. Button sounds: pick a widget of type Button in the builder and set <i>Press sound</i>.</div>
   </section>
@@ -310,6 +326,43 @@
     <h2>Log</h2>
     <div id="log"></div>
   </section>
+
+  <!-- ===== ABOUT THIS PAGE (self-contained: this HTML block + the ABOUT_PAGE script near the end of the main script) ===== -->
+  <style>
+    #aboutPage summary { cursor:pointer; color:var(--acc); font-weight:600; }
+    #aboutPage summary .mute { font-weight:400; margin-left:8px; }
+    #aboutPage a { color:var(--acc); }
+    #aboutPage code { background:#14111a; padding:1px 5px; border-radius:4px; }
+    #aboutPage .links { display:flex; flex-wrap:wrap; gap:6px 16px; margin:8px 0; }
+    #aboutPage dl { display:grid; grid-template-columns:auto 1fr; gap:3px 12px; margin:8px 0; }
+    #aboutPage dt { color:var(--mute); } #aboutPage dd { margin:0; word-break:break-all; }
+    #aboutPage ol { margin:6px 0 0 18px; padding:0; }
+  </style>
+  <section id="aboutPage">
+    <details>
+      <summary>About this page <span class="mute" id="abSummary"></span></summary>
+      <dl>
+        <dt>Branch</dt><dd id="abBranch"></dd>
+        <dt>Build</dt><dd id="abBuild"></dd>
+        <dt>This page</dt><dd id="abUrl"></dd>
+      </dl>
+      <div class="row">
+        <button id="abCheck" class="ghost">Check for update</button>
+        <button id="abRefresh" class="ghost">Refresh page</button>
+        <span id="abMsg" class="mute" role="status" aria-live="polite"></span>
+      </div>
+      <div class="mute">Check for update asks GitHub (public API, no sign-in, nothing is sent from this page) for the newest commit on this branch. Refresh page reloads without the browser cache. Saved layouts, sounds and settings stay in this browser and are never cleared.</div>
+      <div class="links" id="abLinks"></div>
+      <div class="mute">Change this page from anywhere (no install):
+        <ol>
+          <li>Open <b>Edit in the browser</b> above (github.dev) and edit <code id="abSrcPath"></code> on the <code id="abSrcBranch"></code> branch.</li>
+          <li>Commit to a new branch and open a pull request into <code id="abSrcBranch2"></code>.</li>
+          <li>The live page is a copy: a page-only pull request puts that <code>index.html</code> into <code id="abLiveBranch"></code> (steps: docs/WEB_SYNC.md, "Publishing the page"). Afterwards set <code>PAGE_BRANCH</code> in that copy back to its own branch.</li>
+        </ol>
+      </div>
+    </details>
+  </section>
+  <!-- ===== END ABOUT THIS PAGE (html) ===== -->
 </main>
 
 <script>
@@ -950,7 +1003,7 @@ const PREVIEW_ART = {
 
 // ---- custom sounds (upload kind 3: a WAV in a sound slot, kept beside the originals). Pure functions, unit-tested in test-sounds.mjs ----
 // What the board plays: 16-bit mono PCM in a canonical 44-byte-header WAV, 8..24 kHz, at most 5 s. The page converts anything the browser can decode.
-const SND = { SLOTS: 15, ORIGINALS: 8, HEADER: 44, MAX_SECONDS: 5, RATE: 16000, RATES: [16000, 11025, 8000], RATE_MIN: 8000, RATE_MAX: 24000, SPARE_KB: 8, MIN_SAMPLES: 160 };
+const SND = { SLOTS: 15, ORIGINALS: 8, HEADER: 44, MAX_SECONDS: 5, RATE: 16000, RATES: [16000, 11025, 8000], RATE_MIN: 8000, RATE_MAX: 24000, SPARE_KB: 8, MIN_SAMPLES: 160, TAIL_FRAMES: 5120, DMA_FRAMES: 4096 };
 SND.MAX_BYTES = SND.HEADER + SND.MAX_SECONDS * SND.RATE * 2;
 // same order as SoundSlot in sketch/src/layout_core.h. original: the board's own file for the slot; slots 8..14 have none (built-in beep or click)
 const SOUND_SLOTS = [
@@ -2215,13 +2268,44 @@ async function sndDecode(raw, rate) {
   } catch (e) { throw new Error('this browser cannot decode that file (try wav, mp3 or m4a)'); }
   finally { try { ctx.close(); } catch (e) { /* ignore */ } }
 }
-async function sndOpenEditor(slot, name, raw) {
+async function sndOpenEditor(slot, name, raw, lib) {
   const rate = +$('sndRate').value, mono = await sndDecode(raw, rate);
   if (mono.length < SND.MIN_SAMPLES) throw new Error('the file has no audio in it');
-  sndEdit = { slot, name, raw, mono, rate, dur: mono.length / rate, start: 0, len: Math.min(SND.MAX_SECONDS, mono.length / rate), out: null };
-  $('sndEditor').hidden = false; $('sndEdTitle').textContent = SOUND_SLOTS[slot].name + ': ' + name;
+  sndEdit = { slot, name, raw, mono, rate, dur: mono.length / rate, start: 0, len: Math.min(SND.MAX_SECONDS, mono.length / rate), out: null, lib: lib || null };
+  $('sndEditor').hidden = false; $('sndEdTitle').textContent = SOUND_SLOTS[slot].name + ': ' + name + (lib ? ' (' + lib.license + ', ' + lib.author + ')' : '');
   $('sndEditor').scrollIntoView({ block: 'nearest' });
   sndEditUpdate(true);
+}
+// -- sound analysis for the log: peak, level, tail silence and a small 8-band EQ, so a silent or cut-off sound can be told apart from a board problem
+function sndFft(re, im) { // in-place radix-2
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  for (let len = 2; len <= n; len <<= 1) { const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a); for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let k = 0; k < len / 2; k++) { const ur = re[i + k], ui = im[i + k], vr = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci, vi = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr; re[i + k] = ur + vr; im[i + k] = ui + vi; re[i + k + len / 2] = ur - vr; im[i + k + len / 2] = ui - vi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } } }
+}
+function sndAnalyze(pcm, rate, padFrames) { // pcm: Int16Array of the sound as sent (padding included); padFrames: how many trailing frames are padding
+  const n = pcm.length; if (!n) return null;
+  let peak = 0, ss = 0, first = -1, last = -1;
+  for (let i = 0; i < n; i++) { const a = Math.abs(pcm[i]); if (a > peak) peak = a; ss += pcm[i] * pcm[i]; if (a > 1000) { if (first < 0) first = i; last = i; } }
+  const N = 1024, nyq = rate / 2, edges = [0, 125, 250, 500, 1000, 2000, 3000, 4000, nyq].filter((e, i) => i === 0 || e <= nyq).map((e, i, a) => e), bands = new Array(edges.length - 1).fill(0), cnt = new Array(edges.length - 1).fill(0);
+  const frames = Math.max(1, Math.min(24, Math.floor(n / N))), hop = frames > 1 ? (n - N) / (frames - 1) : 0;
+  for (let f = 0; f < frames; f++) {
+    const re = new Float64Array(N), im = new Float64Array(N), o = Math.round(f * hop); let e = 0;
+    for (let i = 0; i < N; i++) { const v = (pcm[o + i] || 0) / 32768 * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)); re[i] = v; e += v * v; }
+    if (e < 1e-8) continue;
+    sndFft(re, im);
+    for (let k = 1; k < N / 2; k++) { const hz = k * rate / N; let b = edges.findIndex((x, i) => i < edges.length - 1 && hz >= x && hz < edges[i + 1]); if (b < 0) continue; const m = Math.hypot(re[k], im[k]) * 4 / N; bands[b] += m * m; cnt[b]++; }
+  }
+  const db = (x) => 10 * Math.log10(Math.max(x, 1e-12)), blocks = '\u2581\u2582\u2583\u2584\u2585\u2586\u2587\u2588';
+  const lv = bands.map((p, i) => cnt[i] ? db(p / cnt[i]) : -120), bars = lv.map((d) => blocks[Math.max(0, Math.min(7, Math.round((d + 70) / 60 * 7)))]).join('');
+  const dmaMs = Math.round(SND.DMA_FRAMES / rate * 1000), toMs = (fr) => Math.round(fr / rate * 1000);
+  const tailMs = last < 0 ? 0 : toMs(n - 1 - last), dur = toMs(n), cut = Math.max(0, dmaMs - tailMs);
+  return { peakPct: Math.round(peak / 327.68), rmsDb: Math.round(db(ss / n / 1073741824)), firstMs: first < 0 ? null : toMs(first), tailMs, durMs: dur, dmaMs, cutMs: Math.min(cut, Math.max(0, last < 0 ? 0 : toMs(last + 1))), bars, bandLabels: edges.slice(1).map((e) => e >= 1000 ? (e / 1000) + 'k' : String(Math.round(e))).join('/'), silent: last < 0 };
+}
+function sndEqLine(a) {
+  if (!a) return 'empty sound';
+  if (a.silent) return 'SILENT: no sample above 3% (peak ' + a.peakPct + '%)';
+  return 'EQ ' + a.bars + ' (' + a.bandLabels + ' Hz) peak ' + a.peakPct + '%, level ' + a.rmsDb + ' dB, first sound at ' + a.firstMs + ' ms, ' + a.tailMs + ' ms of silence at the end, total ' + a.durMs + ' ms' +
+    (a.cutMs > 0 ? '. BOARD CUTS the last ~' + a.cutMs + ' ms of sound (its audio buffer is ' + a.dmaMs + ' ms)' : '. board plays all of it (buffer ' + a.dmaMs + ' ms)');
 }
 function sndEditUpdate(reset) {
   const E = sndEdit; if (!E) return;
@@ -2231,11 +2315,14 @@ function sndEditUpdate(reset) {
   E.len = Math.max(0.1, Math.min(+ln.value, SND.MAX_SECONDS, E.dur - E.start));
   const r = prepareSound(E.mono, E.rate, { start: E.start, length: E.len, trim: $('sndTrim').checked, normalize: $('sndNorm').checked });
   E.out = r;
-  const bytes = r.pcm.length >= SND.MIN_SAMPLES ? wavEncode(r.pcm, E.rate) : null; E.bytes = bytes;
+  const padOn = $('sndPad') ? $('sndPad').checked : false, padN = padOn && r.pcm.length >= SND.MIN_SAMPLES ? SND.TAIL_FRAMES : 0;
+  let outPcm = r.pcm; if (padN) { outPcm = new Int16Array(r.pcm.length + padN); outPcm.set(r.pcm); }
+  const bytes = r.pcm.length >= SND.MIN_SAMPLES ? wavEncode(outPcm, E.rate) : null; E.bytes = bytes; E.pcmOut = outPcm; E.padFrames = padN;
   $('sndStartV').textContent = E.start.toFixed(2) + ' s'; $('sndLenV').textContent = E.len.toFixed(2) + ' s of ' + E.dur.toFixed(1) + ' s';
   const kb = bytes ? Math.ceil(bytes.length / 1024) : 0;
-  let info = bytes ? 'Result: <b>' + r.seconds.toFixed(2) + ' s</b>, ' + (E.rate / 1000) + ' kHz mono, <b>' + kb + ' KB</b>' + (r.gain > 1.05 ? ', louder x' + r.gain.toFixed(1) : '') : '<span class="bad">nothing left to play: move Start or untick trim silence</span>';
+  let info = bytes ? 'Result: <b>' + r.seconds.toFixed(2) + ' s</b>' + (padN ? ' + ' + (padN / E.rate).toFixed(2) + ' s end padding' : '') + ', ' + (E.rate / 1000) + ' kHz mono, <b>' + kb + ' KB</b>' + (r.gain > 1.05 ? ', louder x' + r.gain.toFixed(1) : '') : '<span class="bad">nothing left to play: move Start or untick trim silence</span>';
   if (bytes && boardFreeKb !== null) info += soundBytesFit(bytes.length, boardFreeKb) ? ' (fits: board has ' + boardFreeKb + ' KB free)' : ' <span class="bad">(too big: the board has ' + boardFreeKb + ' KB free, 8 KB stay spare. Shorten it or lower the quality)</span>';
+  if (bytes) { E.eq = sndAnalyze(outPcm, E.rate, padN); info += '<br><span class="mute" style="font-family:monospace">' + esc(sndEqLine(E.eq)) + '</span>'; }
   $('sndInfo').innerHTML = info;
   for (const id of ['sndPlay', 'sndUse', 'sndUseSend']) $(id).disabled = !bytes;
   $('sndUseSend').disabled = !bytes || !active;
@@ -2248,7 +2335,7 @@ function sndDrawWave() {
   for (let x = 0; x < W; x++) { let mn = 0, mx = 0; for (let i = Math.floor(x * per), e = Math.min(E.mono.length, Math.floor((x + 1) * per)); i < e; i += Math.max(1, Math.floor(per / 12))) { const v = E.mono[i]; if (v < mn) mn = v; if (v > mx) mx = v; } g.fillRect(x, Hh / 2 - mx * Hh / 2, 1, Math.max(1, (mx - mn) * Hh / 2)); }
   g.fillStyle = 'rgba(249,201,121,.22)'; g.fillRect(E.start / E.dur * W, 0, E.len / E.dur * W, Hh);
 }
-for (const id of ['sndStart', 'sndLen', 'sndTrim', 'sndNorm']) $(id).oninput = () => sndEditUpdate(false);
+for (const id of ['sndStart', 'sndLen', 'sndTrim', 'sndNorm', 'sndPad']) $(id).oninput = () => sndEditUpdate(false);
 $('sndRate').onchange = async () => { // new rate: decode the same file again at that rate
   const E = sndEdit; if (!E) return;
   try { const rate = +$('sndRate').value; E.mono = await sndDecode(E.raw, rate); E.rate = rate; E.dur = E.mono.length / rate; sndEditUpdate(true); } catch (e) { setSnd(e.message, 'bad'); }
@@ -2260,7 +2347,7 @@ function sndUse() {
   const E = sndEdit; if (!E || !E.bytes) return false;
   sndStopPreview();
   snd[E.slot] = { bytes: E.bytes, name: E.name.replace(/\.[^.]+$/, '').slice(0, 32), seconds: E.out.seconds, rate: E.rate, pending: true };
-  const slot = E.slot; sndEdit = null; $('sndEditor').hidden = true; renderSounds(); renderProps(true);
+  const slot = E.slot; log('sound ' + SOUND_SLOTS[slot].name + ' <- "' + snd[slot].name + '": ' + (E.bytes.length) + ' bytes, ' + (E.rate / 1000) + ' kHz. ' + sndEqLine(E.eq)); if (E.lib) libRecord(E, slot); sndEdit = null; $('sndEditor').hidden = true; renderSounds(); renderProps(true);
   return slot;
 }
 $('sndUse').onclick = () => { sndUse(); };
@@ -2423,6 +2510,195 @@ async function syncGifs(lay, io, progress) {
 Object.assign(window.ttpDebug, { gifSrc, encodeGif, syncGifs, gifFrames, snd, boardSnd, sendSound, sndCheckBoard, sndOpenEditor, sndEditUpdate, resetSound, playOnBoard, get sndMeta() { return sndMeta; } });
 renderSounds();
 
+// ---- sound library: search Wikimedia Commons, keep a record plus the converted WAV in IndexedDB ----
+// Commons: no key, CORS is allowed with origin=*, every file carries its license in extmetadata. Anonymous limit: 500 requests/hour/IP.
+const LIB = { API: 'https://commons.wikimedia.org/w/api.php', MAX_BYTES: 30 * 1024 * 1024, DB: 'ttp_sound_library', STORE: 'sounds', SOURCE: 'Wikimedia Commons' };
+let libRows = [], libAudio = null, libMem = null; // libMem: in-memory fallback when IndexedDB is unavailable
+function setLib(text, cls) { $('libState').textContent = text; $('libState').className = cls || 'mute'; }
+function libPlain(html) { const d = new DOMParser().parseFromString(String(html || ''), 'text/html'); return (d.body.textContent || '').replace(/\s+/g, ' ').trim(); }
+function libNeedsCredit(license) { return !/^(cc0|cc[- ]?zero|public domain|pd\b)/i.test(license || ''); }
+function libBadge(license, url) {
+  const l = esc(license || 'license unknown'), c = 'lic ' + (libNeedsCredit(license) ? 'attr' : 'free');
+  return (url ? '<a class="' + c + '" href="' + esc(url) + '" target="_blank" rel="noopener">' + l + '</a>' : '<span class="' + c + '">' + l + '</span>') + (libNeedsCredit(license) ? ' <span class="mute">credit required</span>' : '');
+}
+function libErr(e, what) {
+  if (e && e.name === 'AbortError') return what + ' timed out';
+  if (e instanceof TypeError) return 'could not reach ' + ($('libSrc') && $('libSrc').value === 'commons' ? LIB.SOURCE : 'Openverse') + ' for ' + what + ' (offline, a content blocker, or the server did not allow this page: CORS). Use Choose file instead.';
+  if (e && e.status === 429) return what + ' was refused: too many requests (the free anonymous limit is low)' + (e.retryAfter ? '. Try again in ' + (/^\d+$/.test(e.retryAfter) ? e.retryAfter + ' s' : e.retryAfter) : '. Try again later') + '. Repeat searches are cached; Wikimedia Commons is the fallback source.';
+  return what + ' failed: ' + (e && e.message || e);
+}
+async function libFetch(url, ms) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms || 20000);
+  try { const r = await fetch(url, { signal: ac.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) { const er = new Error('HTTP ' + r.status); er.status = r.status; er.retryAfter = r.headers.get('retry-after'); throw er; } return r; } finally { clearTimeout(t); }
+}
+async function libSearchCommons(q) {
+  const u = LIB.API + '?' + new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', origin: '*', generator: 'search', gsrnamespace: '6', gsrlimit: '15',
+    gsrsearch: q + ' filetype:audio', prop: 'imageinfo', iiprop: 'url|mime|size|extmetadata', iiextmetadatafilter: 'LicenseShortName|LicenseUrl|Artist|ObjectName|AttributionRequired' });
+  const j = await (await libFetch(u)).json();
+  if (j.error) throw new Error(j.error.info || j.error.code);
+  const pages = ((j.query && j.query.pages) || []).slice().sort((a, b) => (a.index || 0) - (b.index || 0));
+  return pages.filter((p) => p.imageinfo && p.imageinfo[0] && /^(audio\/|application\/ogg)/.test(p.imageinfo[0].mime || '')).map((p) => {
+    const ii = p.imageinfo[0], m = ii.extmetadata || {}, val = (k) => libPlain(m[k] && m[k].value);
+    return { title: val('ObjectName') || p.title.replace(/^File:/, '').replace(/\.[^.]+$/, ''), author: val('Artist') || 'unknown', license: val('LicenseShortName') || 'license unknown', licenseUrl: (m.LicenseUrl && m.LicenseUrl.value) || '',
+      seconds: ii.duration || 0, size: ii.size || 0, fileUrl: ii.url, sourceUrl: ii.descriptionurl || ('https://commons.wikimedia.org/wiki/' + encodeURIComponent(p.title)), fileName: p.title.replace(/^File:/, '') };
+  });
+}
+const libCache = new Map(); // last results per source+query+filter, in memory only: saves anonymous API calls
+async function libSearchOpenverse(q, allowBy) {
+  const lic = allowBy ? 'cc0,pdm,by,by-sa' : 'cc0,pdm';
+  const u = 'https://api.openverse.org/v1/audio/?' + new URLSearchParams({ q, page_size: '20', license: lic, mature: 'false' });
+  const j = await (await libFetch(u)).json();
+  return (j.results || []).filter((r) => r.url).map((r) => ({ title: r.title || 'untitled', author: r.creator || 'unknown', license: String(r.license || '').toUpperCase().replace(/^BY/, 'CC BY').replace(/^CC0$/, 'CC0') + (r.license_version && !/^(cc0|pdm)$/i.test(r.license) ? ' ' + r.license_version : ''),
+    licenseUrl: r.license_url || '', seconds: (+r.duration || 0) / 1000, size: +r.filesize || 0, fileUrl: r.url, sourceUrl: r.foreign_landing_url || r.url, provider: r.provider || r.source || '', attribution: r.attribution || '', source: 'Openverse' + (r.provider ? ' / ' + r.provider : ''), blocked: false }));
+}
+async function libSearch(q) {
+  const src = $('libSrc').value, by = $('libBy').checked, key = src + '|' + (src === 'openverse' && by ? 'by' : '') + '|' + q.toLowerCase();
+  if (libCache.has(key)) return libCache.get(key);
+  const rows = src === 'commons' ? await libSearchCommons(q) : await libSearchOpenverse(q, by);
+  libCache.clear(); libCache.set(key, rows); return rows; // keep only the latest query
+}
+function libStopPreview() { if (libAudio) { try { libAudio.pause(); } catch (e) { /* ignore */ } libAudio = null; } }
+function libRenderResults() {
+  $('libResults').innerHTML = libRows.map((r, i) => '<div class="libItem" data-i="' + i + '"><div class="t"><b>' + esc(r.title) + '</b><br><span class="mute">by ' + esc(r.author) + ' &middot; ' + (r.seconds ? r.seconds.toFixed(1) + ' s' : 'length unknown') + ' &middot; ' + (r.size ? Math.ceil(r.size / 1024) + ' KB' : 'size unknown') + (r.provider ? ' &middot; ' + esc(r.provider) : '') + ' &middot; <a href="' + esc(r.sourceUrl) + '" target="_blank" rel="noopener">source</a></span><br>' + libBadge(r.license, r.licenseUrl) + (r.blocked ? ' <span class="bad">blocked: this host does not allow the page to download it. Open the source, download it, then use Choose file.</span>' : '') + '</div>' +
+    '<button class="ghost" data-a="play">Play</button><button class="ghost" data-a="dl" title="Save the original file to this computer">Download</button><button class="ghost" data-a="stop">Stop</button><button data-a="use"' + (r.size > LIB.MAX_BYTES || r.blocked ? ' disabled title="' + (r.blocked ? 'blocked, download manually' : 'over 30 MB') + '"' : '') + '>Use for slot</button></div>').join('');
+}
+async function libDoSearch() {
+  const q = $('libQ').value.trim(); if (!q) { setLib('Type what you are looking for.', 'bad'); return; }
+  libStopPreview(); $('libGo').disabled = true; setLib('searching...');
+  try { libRows = await libSearch(q); libRenderResults(); setLib(libRows.length ? libRows.length + ' result(s) from ' + ($('libSrc').value === 'commons' ? LIB.SOURCE : 'Openverse') + '. Play streams the original file; Use cuts it to 5 s at most.' : 'Nothing found for "' + q + '". Try other words (English works best).', libRows.length ? 'mute' : 'bad'); }
+  catch (e) { libRows = []; libRenderResults(); setLib(libErr(e, 'the search'), 'bad'); }
+  finally { $('libGo').disabled = false; }
+}
+function libSaveBlob(blob, name) {
+  const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+}
+function libFileName(title, url, ext) {
+  const base = String(title || 'sound').replace(/\.(mp3|wav|ogg|oga|flac|m4a|opus)$/i, '').replace(/[^\w .()-]+/g, '_').trim().slice(0, 60) || 'sound';
+  const m = /\.(mp3|wav|ogg|oga|flac|m4a|opus)(?:$|[?#])/i.exec(url || '');
+  return base + '.' + (ext || (m ? m[1].toLowerCase() : 'mp3'));
+}
+async function libDownload(i) {
+  const r = libRows[i]; if (!r) return;
+  setLib('downloading "' + r.title + '"...');
+  try {
+    const resp = await libFetch(r.fileUrl, 60000), blob = await resp.blob();
+    if (blob.size > LIB.MAX_BYTES) throw new Error('the file is over 30 MB');
+    libSaveBlob(blob, libFileName(r.title, r.fileUrl));
+    setLib('Saved "' + r.title + '" to your downloads. License: ' + (r.license || 'unknown') + (libNeedsCredit(r.license) ? ' (credit ' + r.author + ')' : '') + '.', 'ok');
+  } catch (e) {
+    if (e instanceof TypeError) { window.open(r.fileUrl, '_blank', 'noopener'); setLib('This host does not let the page save the file, so it was opened in a new tab: use the browser menu (Save audio as...), or open the source page.', 'bad'); }
+    else setLib(libErr(e, 'the download'), 'bad');
+  }
+}
+async function libUse(i) {
+  const r = libRows[i], slot = +$('libSlot').value; if (!r) return;
+  if (sndBusy) { setLib('Wait: a sound is being sent.', 'bad'); return; }
+  setLib('downloading "' + r.title + '"...');
+  try {
+    const resp = await libFetch(r.fileUrl, 60000), len = +resp.headers.get('content-length') || 0;
+    if (len > LIB.MAX_BYTES) throw new Error('the file is over 30 MB');
+    const buf = await resp.arrayBuffer();
+    if (buf.byteLength > LIB.MAX_BYTES) throw new Error('the file is over 30 MB');
+    await sndOpenEditor(slot, r.title, buf, { source: r.source || LIB.SOURCE, title: r.title, author: r.author, license: r.license, licenseUrl: r.licenseUrl, sourceUrl: r.sourceUrl, fileUrl: r.fileUrl });
+    setLib('Opened in the editor for ' + SOUND_SLOTS[slot].name + '. Trim it, then press Use.', 'ok');
+  } catch (e) {
+    if (e instanceof TypeError) { r.blocked = true; libRenderResults(); setLib('"' + r.title + '" is blocked (' + (r.provider || 'its host') + ' does not allow downloads from this page). Other results may still work.', 'bad'); }
+    else setLib(libErr(e, 'the download'), 'bad');
+  }
+}
+$('libGo').onclick = libDoSearch;
+$('libQ').onkeydown = (e) => { if (e.key === 'Enter') libDoSearch(); };
+$('libResults').onclick = (e) => {
+  const b = e.target.closest('button'), row = e.target.closest('.libItem'); if (!b || !row) return;
+  const i = +row.dataset.i, a = b.dataset.a;
+  if (a === 'play') { libStopPreview(); sndStopPreview(); libAudio = new Audio(libRows[i].fileUrl); libAudio.play().catch((err) => setLib('cannot play this file here: ' + err.message, 'bad')); }
+  else if (a === 'dl') libDownload(i);
+  else if (a === 'stop') libStopPreview();
+  else if (a === 'use') libUse(i);
+};
+// -- storage: IndexedDB keeps metadata and the converted WAV together
+function libDb() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) { rej(new Error('this browser has no IndexedDB')); return; }
+    const rq = indexedDB.open(LIB.DB, 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore(LIB.STORE, { keyPath: 'id' });
+    rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error || new Error('IndexedDB blocked'));
+  });
+}
+async function libTx(mode, fn) {
+  const db = await libDb();
+  try { return await new Promise((res, rej) => { const tx = db.transaction(LIB.STORE, mode), st = tx.objectStore(LIB.STORE); let out; const rq = fn(st); if (rq) rq.onsuccess = () => { out = rq.result; }; tx.oncomplete = () => res(out); tx.onerror = tx.onabort = () => rej(tx.error || new Error('IndexedDB write failed')); }); }
+  finally { db.close(); }
+}
+const libAll = () => libTx('readonly', (st) => st.getAll()).catch(() => libMem || []);
+async function libPut(rec) { try { await libTx('readwrite', (st) => st.put(rec)); return true; } catch (e) { libMem = (libMem || []).filter((x) => x.id !== rec.id).concat([rec]); setLib('Could not save to browser storage (' + e.message + '); kept only until you close this page. Use Export JSON.', 'bad'); return false; } }
+async function libRecord(E, slot) { // called when a library sound is accepted in the editor
+  const rec = Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), slot, slotName: SOUND_SLOTS[slot].name, date: new Date().toISOString(), rate: E.rate, seconds: E.out.seconds, wav: new Uint8Array(E.bytes) }, E.lib);
+  if (await libPut(rec) && navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (e) { /* best effort */ } }
+  libRenderMine();
+}
+async function libRenderMine() {
+  const all = (await libAll()).sort((a, b) => (b.date || '').localeCompare(a.date || '')), kb = all.reduce((n, r) => n + (r.wav ? r.wav.length : 0), 0) / 1024;
+  let est = ''; try { const e = await navigator.storage.estimate(), p = navigator.storage.persisted ? await navigator.storage.persisted() : false; est = ' &middot; browser quota ' + Math.round(e.quota / 1048576) + ' MB, ' + (p ? 'kept' : 'may be cleared if the disk is full: use Export JSON'); } catch (e) { /* no estimate */ }
+  $('libStore').innerHTML = '(' + all.length + ' sound(s), ' + Math.round(kb) + ' KB' + est + ')';
+  $('libMine').innerHTML = all.length ? all.map((r) => '<div class="libItem" data-id="' + esc(r.id) + '"><div class="t"><b>' + esc(r.title) + '</b><br><span class="mute">by ' + esc(r.author) + ' &middot; ' + esc(r.source || '') + ' &middot; ' + (r.seconds || 0).toFixed(1) + ' s, ' + Math.ceil((r.wav ? r.wav.length : 0) / 1024) + ' KB &middot; for ' + esc(r.slotName || '') + ' &middot; ' + esc((r.date || '').slice(0, 10)) + (r.sourceUrl ? ' &middot; <a href="' + esc(r.sourceUrl) + '" target="_blank" rel="noopener">source</a>' : '') + '</span><br>' + libBadge(r.license, r.licenseUrl) + '</div>' +
+    '<button class="ghost" data-a="prev">Preview</button><button class="ghost" data-a="dlwav" title="Save the converted WAV (what the board gets)">Download WAV</button><select data-a="slot">' + SOUND_SLOTS.map((d, k) => '<option value="' + k + '"' + (k === r.slot ? ' selected' : '') + '>' + esc(d.name) + '</option>').join('') + '</select><button data-a="put" title="Put this converted sound into the chosen slot, ready to send">Put in slot</button><button class="ghost" data-a="del">Remove</button></div>').join('')
+    : '<div class="mute">Nothing yet. Sounds you accept from the search are kept here, so you can send them again after a reflash or erase.</div>';
+}
+$('libMine').onclick = async (e) => {
+  const b = e.target.closest('button'), row = e.target.closest('.libItem'); if (!b || !row) return;
+  const rec = (await libAll()).find((r) => r.id === row.dataset.id); if (!rec) return;
+  if (b.dataset.a === 'dlwav') { if (rec.wav) { libSaveBlob(new Blob([rec.wav], { type: 'audio/wav' }), libFileName(rec.title, '', 'wav')); setLib('Saved the converted WAV (' + Math.ceil(rec.wav.length / 1024) + ' KB, what the board gets).', 'ok'); } }
+  else if (b.dataset.a === 'prev') { const p = pcmOfWav(rec.wav); if (p) { libStopPreview(); sndPlayPcm(p.pcm, p.rate); } }
+  else if (b.dataset.a === 'put') {
+    if (sndBusy) { setLib('Wait: a sound is being sent.', 'bad'); return; }
+    const slot = +row.querySelector('select').value;
+    snd[slot] = { bytes: new Uint8Array(rec.wav), name: String(rec.title).slice(0, 32), seconds: rec.seconds, rate: rec.rate, pending: true };
+    renderSounds(); renderProps(true); setLib('"' + rec.title + '" is in ' + SOUND_SLOTS[slot].name + ', not sent yet. Press Send.', 'ok');
+  } else if (b.dataset.a === 'del') {
+    if (!confirm('Remove "' + rec.title + '" from My library? (Only this browser copy; the board is not touched.)')) return;
+    try { await libTx('readwrite', (st) => st.delete(rec.id)); } catch (err) { libMem = (libMem || []).filter((x) => x.id !== rec.id); }
+    libRenderMine();
+  }
+};
+// -- export / import (JSON with the WAV as base64): the manual backup that survives clearing browser data
+const libB64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const libUnB64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+async function libExportObj() { return { format: 'taptappaw-sound-library', version: 1, exported: new Date().toISOString(), sounds: (await libAll()).map((r) => Object.assign({}, r, { wav: libB64(r.wav) })) }; }
+async function libImportObj(o) {
+  if (!o || o.format !== 'taptappaw-sound-library' || !Array.isArray(o.sounds)) throw new Error('this is not a TapTapPaw sound library file');
+  let n = 0, bad = 0;
+  for (const r of o.sounds) {
+    try {
+      const wav = libUnB64(String(r.wav)); if (!wavCheck(wav).ok || !r.id) throw new Error('bad wav');
+      await libPut({ id: String(r.id), title: String(r.title || 'sound').slice(0, 80), author: String(r.author || 'unknown').slice(0, 120), license: String(r.license || ''), licenseUrl: String(r.licenseUrl || ''), source: String(r.source || ''), sourceUrl: String(r.sourceUrl || ''), fileUrl: String(r.fileUrl || ''),
+        slot: Math.max(0, Math.min(SND.SLOTS - 1, r.slot | 0)), slotName: String(r.slotName || ''), date: String(r.date || ''), rate: +r.rate || 16000, seconds: +r.seconds || 0, wav }); n++;
+    } catch (e) { bad++; }
+  }
+  return { n, bad };
+}
+$('libExport').onclick = async () => {
+  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify(await libExportObj(), null, 1)], { type: 'application/json' }));
+  a.href = url; a.download = 'taptappaw-sound-library.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+};
+$('libImport').onclick = () => {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    try { const r = await libImportObj(JSON.parse(await f.text())); libRenderMine(); setLib('Imported ' + r.n + ' sound(s)' + (r.bad ? ', skipped ' + r.bad + ' that were damaged' : '') + '.', r.bad ? 'bad' : 'ok'); }
+    catch (e) { setLib('Import failed: ' + e.message, 'bad'); }
+  };
+  inp.click();
+};
+$('libCredits').onclick = async () => {
+  const t = (await libAll()).map((r) => '"' + r.title + '" by ' + r.author + ', ' + r.license + (r.licenseUrl ? ' (' + r.licenseUrl + ')' : '') + ', ' + r.sourceUrl + (r.source ? ' [' + r.source + ']' : '')).join('\n');
+  try { await navigator.clipboard.writeText(t); setLib('Credits copied (' + t.split('\n').filter(Boolean).length + ' line(s)).', 'ok'); } catch (e) { setLib('Could not copy: ' + e.message, 'bad'); }
+};
+$('libSlot').innerHTML = SOUND_SLOTS.map((d, k) => '<option value="' + k + '">' + esc(d.name) + '</option>').join('');
+libRenderMine();
+Object.assign(window.ttpDebug, { libSearch, libUse, libAll, libExportObj, libImportObj, libRenderMine, get libRows() { return libRows; } });
+
+
 // ---- start: the last draft from this browser, else a template ----
 (function initBuilder() {
   const draft = load('layout_draft');
@@ -2442,6 +2718,75 @@ if (navigator.getBattery) navigator.getBattery().then((b) => {
   battery = b; const upd = () => ($('batt').textContent = Math.round(b.level * 100) + '%' + (b.charging ? ' (charging)' : ''));
   upd(); b.addEventListener('levelchange', upd); b.addEventListener('chargingchange', upd);
 }).catch(() => {});
+// ===== ABOUT THIS PAGE (script): branch/build info, update check, refresh, git links. Self-contained; change ABOUT_PAGE only. =====
+(function () {
+  const ABOUT_PAGE = {
+    PAGE_BRANCH: 'main',        // the branch THIS copy of the file lives on ('main' in the source copy, 'gh-pages' on the live copy)
+    PAGE_PATH: 'web-sync/index.html',            // this file's path on that branch
+    BUILD: '2026-11-28 (main merge)',               // build id: date + the commit this copy was made on; change it when you publish
+    BUILT_AT: '2026-11-29T00:05:00Z',          // when this copy was made (UTC); the update check compares GitHub's newest commit with this
+    REPO: 'elinxie/TapTapPaw',      // owner/repo
+    SOURCE_BRANCH: 'main', SOURCE_PATH: 'web-sync/index.html', // where the page is edited
+    LIVE_BRANCH: 'gh-pages', LIVE_PATH: 'index.html',                           // where the live copy is published
+  };
+  const C = ABOUT_PAGE, g = (id) => document.getElementById(id);
+  const gh = 'https://github.com/' + C.REPO, dev = 'https://github.dev/' + C.REPO;
+  const seg = (s) => s.split('/').map(encodeURIComponent).join('/');
+  const pageUrl = () => { const u = new URL(location.href); u.searchParams.delete('v'); u.hash = ''; return u.href; };
+  const say = (t, cls) => { const m = g('abMsg'); m.textContent = t; m.className = cls || 'mute'; };
+  g('abBranch').textContent = C.PAGE_BRANCH; g('abBuild').textContent = C.BUILD; g('abUrl').textContent = pageUrl();
+  g('abSummary').textContent = C.PAGE_BRANCH + ' · ' + C.BUILD;
+  g('abSrcPath').textContent = C.SOURCE_PATH; g('abSrcBranch').textContent = g('abSrcBranch2').textContent = C.SOURCE_BRANCH;
+  g('abLiveBranch').textContent = C.LIVE_BRANCH + ' (' + C.LIVE_PATH + ')';
+  const links = [
+    ['Repository', gh],
+    ['This file on ' + C.PAGE_BRANCH, `${gh}/blob/${seg(C.PAGE_BRANCH)}/${seg(C.PAGE_PATH)}`],
+    ['History of ' + C.PAGE_BRANCH, `${gh}/commits/${seg(C.PAGE_BRANCH)}`],
+    ['Open pull requests', gh + '/pulls'],
+    ['Edit in the browser (' + C.SOURCE_BRANCH + ')', `${dev}/blob/${seg(C.SOURCE_BRANCH)}/${seg(C.SOURCE_PATH)}`],
+    ['Edit live copy in the browser (' + C.LIVE_BRANCH + ')', `${dev}/blob/${seg(C.LIVE_BRANCH)}/${seg(C.LIVE_PATH)}`],
+    ['Open an issue', gh + '/issues/new'],
+  ];
+  for (const [label, href] of links) {
+    const a = document.createElement('a'); a.textContent = label; a.href = href; a.target = '_blank'; a.rel = 'noopener';
+    g('abLinks').appendChild(a);
+  }
+  let checking = false;
+  async function check() {
+    if (checking) return; checking = true; g('abCheck').disabled = true; say('Checking GitHub...');
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 10000);
+    try {
+      const url = `https://api.github.com/repos/${C.REPO}/commits?sha=${encodeURIComponent(C.PAGE_BRANCH)}&per_page=1`;
+      const r = await fetch(url, { credentials: 'omit', cache: 'no-store', signal: ctl.signal, headers: { Accept: 'application/vnd.github+json' } });
+      if (r.status === 403 || r.status === 429) { say('GitHub says too many requests from this network (limit 60 per hour without sign-in). Try again later, or use the History link.', 'bad'); return; }
+      if (r.status === 404) { say(`GitHub does not know the branch "${C.PAGE_BRANCH}" (renamed or deleted?). Change PAGE_BRANCH in this page.`, 'bad'); return; }
+      if (!r.ok) { say('GitHub answered with an error (' + r.status + '). Try again later.', 'bad'); return; }
+      const list = await r.json(), c = Array.isArray(list) ? list[0] : null;
+      if (!c || !c.sha) { say('GitHub sent an answer this page does not understand.', 'bad'); return; }
+      const when = (c.commit && c.commit.committer && c.commit.committer.date) || (c.commit && c.commit.author && c.commit.author.date) || '';
+      const msg = String((c.commit && c.commit.message) || '').split('\n')[0].slice(0, 100);
+      const day = when ? when.slice(0, 10) : '?';
+      const t = Date.parse(when), built = Date.parse(C.BUILT_AT);
+      if (!isNaN(t) && !isNaN(built) && t > built) say(`Newer version on GitHub: ${day} ${msg} (${c.sha.slice(0, 7)}). Press Refresh page (after the site has been updated).`, 'ok');
+      else say(`Up to date: newest commit on ${C.PAGE_BRANCH} is ${day} ${msg} (${c.sha.slice(0, 7)}).`, 'ok');
+    } catch (e) {
+      say(e && e.name === 'AbortError' ? 'GitHub did not answer in 10 seconds.' : 'Could not reach GitHub (offline, or the network blocks api.github.com).', 'bad');
+    } finally { clearTimeout(timer); checking = false; g('abCheck').disabled = false; }
+  }
+  function refresh() {
+    const busy = [];
+    if (typeof active !== 'undefined' && active && !dry) busy.push('The board is connected: reloading disconnects it.');
+    if (typeof active !== 'undefined' && active && dry) busy.push('Dry run is on: reloading stops it.');
+    if (typeof sending !== 'undefined' && sending) busy.push('A layout is being sent to the board.');
+    if (typeof sndBusy !== 'undefined' && sndBusy) busy.push('A sound is being sent to the board.');
+    if (typeof artBusy !== 'undefined' && artBusy) busy.push('Album art is being sent to the board.');
+    if (busy.length && !confirm(busy.join('\n') + '\n\nSaved layouts, sounds and settings are kept in this browser. Reload anyway?')) { say('Reload cancelled.'); return; }
+    const u = new URL(location.href); u.searchParams.set('v', Date.now().toString(36)); location.href = u.href;
+  }
+  g('abCheck').addEventListener('click', check);
+  g('abRefresh').addEventListener('click', refresh);
+})();
+// ===== END ABOUT THIS PAGE (script) =====
 } // end of the UI block (skipped in the Spotify sign-in popup)
 </script>
 </body>

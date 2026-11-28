@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
-const code = html.split('<script>')[1].split('// ---- UI ----')[0];
+const code = html.split('<script>').find((p) => p.includes('// ---- UI ----')).split('// ---- UI ----')[0];
 const lib = new Function(code + '; return { pkt, crc32, wavEncode, wavCheck, mixToMono, resample, prepareSound, soundBytesFit, soundFitSeconds, layoutQueryPacket, layoutResetPacket, layoutBeginPacket, playPacket, uploadLayoutBytes, parseLayoutAck, validateLayout, SND, SOUND_SLOTS };')();
 const { wavEncode, wavCheck, mixToMono, resample, prepareSound, SND } = lib;
 const arr = (u8) => Array.from(u8);
