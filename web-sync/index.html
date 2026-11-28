@@ -83,6 +83,10 @@
   #sndTable td.sn { min-width:120px; } #sndTable td.ss { color:var(--mute); }
   #sndTable button { padding:3px 8px; font-size:12px; margin:1px 2px 1px 0; }
   #sndEditor { margin-top:10px; } #sndEditor input[type=range] { width:260px; }
+  #libBox { margin-top:12px; border-top:1px solid #322b3a; padding-top:8px; } #libBox summary { cursor:pointer; color:var(--acc); font-weight:600; }
+  .libItem { display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:6px 0; border-top:1px solid #322b3a; font-size:13px; }
+  .libItem .t { flex:1 1 220px; min-width:0; overflow-wrap:anywhere; } .libItem button, .libItem select { padding:3px 8px; font-size:12px; }
+  .lic { display:inline-block; padding:0 6px; border-radius:9px; font-size:11px; background:#3a3243; color:var(--fg); } .lic.free { background:#1f4d36; } .lic.attr { background:#5a4a1e; }
   #sndWave { width:100%; height:80px; background:#0e0c12; border-radius:6px; display:block; margin:6px 0; }
 </style>
 </head>
@@ -162,6 +166,17 @@
       <div class="mute" id="sndInfo"></div>
       <div class="row"><button class="ghost" id="sndPlay">Preview</button><button class="ghost" id="sndStop">Stop</button><button id="sndUseSend">Use and send to board</button><button class="ghost" id="sndUse">Use (send later)</button><button class="ghost" id="sndCancel">Cancel</button></div>
     </div>
+    <details id="libBox" open>
+      <summary>Search a sound library (Openverse or Wikimedia Commons)</summary>
+      <div class="mute" style="margin:6px 0">Free sounds from Openverse (mostly Freesound) or Wikimedia Commons. By default only CC0 / public domain; tick the box to also allow CC BY (credit is saved with the sound). Type what you want, listen, pick a slot, press Use: it opens in the editor above. The sound, its author and its license are remembered in My library. Nothing here needs an account or a key.</div>
+      <div class="row"><input type="text" id="libQ" placeholder="duck quack, cat meow, click..." style="flex:1 1 220px;width:auto"><button id="libGo">Search</button> <label style="min-width:0">for slot <select id="libSlot"></select></label></div>
+      <div class="row"><label style="min-width:0">Source <select id="libSrc"><option value="openverse">Openverse</option><option value="commons">Wikimedia Commons</option></select></label> <label style="min-width:0"><input type="checkbox" id="libBy"> also allow CC BY / BY-SA (credit required)</label></div>
+      <div class="mute" id="libState"></div>
+      <div id="libResults"></div>
+      <h3 style="margin:14px 0 4px;font-size:14px">My library <span class="mute" id="libStore"></span></h3>
+      <div class="row"><button class="ghost" id="libExport">Export JSON</button><button class="ghost" id="libImport">Import JSON</button><button class="ghost" id="libCredits" title="Copy author and license lines for every sound">Copy credits</button></div>
+      <div id="libMine"></div>
+    </details>
     <div class="row sendrow"><button class="ghost" id="sndCheck" title="Ask the board which sounds it has">Check board</button><button id="sndSendAll" class="ghost">Send all not yet sent</button><progress id="sndProg" max="1" value="0" hidden></progress> <span id="sndState" class="mute"></span></div>
     <div class="note">The board plays WAV only: the page does the conversion in your browser, nothing is uploaded anywhere else. Sounds longer than the free space allows are refused before sending. A custom sound for the weather slots replaces the original every time the weather changes; for Pet tap, Pomodoro end, Reminder and the button sounds it replaces the built-in beep. Button sounds: pick a widget of type Button in the builder and set <i>Press sound</i>.</div>
   </section>
@@ -2003,11 +2018,11 @@ async function sndDecode(raw, rate) {
   } catch (e) { throw new Error('this browser cannot decode that file (try wav, mp3 or m4a)'); }
   finally { try { ctx.close(); } catch (e) { /* ignore */ } }
 }
-async function sndOpenEditor(slot, name, raw) {
+async function sndOpenEditor(slot, name, raw, lib) {
   const rate = +$('sndRate').value, mono = await sndDecode(raw, rate);
   if (mono.length < SND.MIN_SAMPLES) throw new Error('the file has no audio in it');
-  sndEdit = { slot, name, raw, mono, rate, dur: mono.length / rate, start: 0, len: Math.min(SND.MAX_SECONDS, mono.length / rate), out: null };
-  $('sndEditor').hidden = false; $('sndEdTitle').textContent = SOUND_SLOTS[slot].name + ': ' + name;
+  sndEdit = { slot, name, raw, mono, rate, dur: mono.length / rate, start: 0, len: Math.min(SND.MAX_SECONDS, mono.length / rate), out: null, lib: lib || null };
+  $('sndEditor').hidden = false; $('sndEdTitle').textContent = SOUND_SLOTS[slot].name + ': ' + name + (lib ? ' (' + lib.license + ', ' + lib.author + ')' : '');
   $('sndEditor').scrollIntoView({ block: 'nearest' });
   sndEditUpdate(true);
 }
@@ -2048,7 +2063,7 @@ function sndUse() {
   const E = sndEdit; if (!E || !E.bytes) return false;
   sndStopPreview();
   snd[E.slot] = { bytes: E.bytes, name: E.name.replace(/\.[^.]+$/, '').slice(0, 32), seconds: E.out.seconds, rate: E.rate, pending: true };
-  const slot = E.slot; sndEdit = null; $('sndEditor').hidden = true; renderSounds(); renderProps(true);
+  const slot = E.slot; if (E.lib) libRecord(E, slot); sndEdit = null; $('sndEditor').hidden = true; renderSounds(); renderProps(true);
   return slot;
 }
 $('sndUse').onclick = () => { sndUse(); };
@@ -2125,6 +2140,171 @@ $('sndCheck').onclick = () => sndCheckBoard();
 $('sndSendAll').onclick = async () => { for (let i = 0; i < SND.SLOTS; i++) if (snd[i].bytes && snd[i].pending) { if (!(await sendSound(i))) break; } };
 Object.assign(window.ttpDebug, { snd, boardSnd, sendSound, sndCheckBoard, sndOpenEditor, sndEditUpdate, resetSound, playOnBoard, get sndMeta() { return sndMeta; } });
 renderSounds();
+
+// ---- sound library: search Wikimedia Commons, keep a record plus the converted WAV in IndexedDB ----
+// Commons: no key, CORS is allowed with origin=*, every file carries its license in extmetadata. Anonymous limit: 500 requests/hour/IP.
+const LIB = { API: 'https://commons.wikimedia.org/w/api.php', MAX_BYTES: 30 * 1024 * 1024, DB: 'ttp_sound_library', STORE: 'sounds', SOURCE: 'Wikimedia Commons' };
+let libRows = [], libAudio = null, libMem = null; // libMem: in-memory fallback when IndexedDB is unavailable
+function setLib(text, cls) { $('libState').textContent = text; $('libState').className = cls || 'mute'; }
+function libPlain(html) { const d = new DOMParser().parseFromString(String(html || ''), 'text/html'); return (d.body.textContent || '').replace(/\s+/g, ' ').trim(); }
+function libNeedsCredit(license) { return !/^(cc0|cc[- ]?zero|public domain|pd\b)/i.test(license || ''); }
+function libBadge(license, url) {
+  const l = esc(license || 'license unknown'), c = 'lic ' + (libNeedsCredit(license) ? 'attr' : 'free');
+  return (url ? '<a class="' + c + '" href="' + esc(url) + '" target="_blank" rel="noopener">' + l + '</a>' : '<span class="' + c + '">' + l + '</span>') + (libNeedsCredit(license) ? ' <span class="mute">credit required</span>' : '');
+}
+function libErr(e, what) {
+  if (e && e.name === 'AbortError') return what + ' timed out';
+  if (e instanceof TypeError) return 'could not reach ' + ($('libSrc') && $('libSrc').value === 'commons' ? LIB.SOURCE : 'Openverse') + ' for ' + what + ' (offline, a content blocker, or the server did not allow this page: CORS). Use Choose file instead.';
+  if (e && e.status === 429) return what + ' was refused: too many requests (the free anonymous limit is low)' + (e.retryAfter ? '. Try again in ' + (/^\d+$/.test(e.retryAfter) ? e.retryAfter + ' s' : e.retryAfter) : '. Try again later') + '. Repeat searches are cached; Wikimedia Commons is the fallback source.';
+  return what + ' failed: ' + (e && e.message || e);
+}
+async function libFetch(url, ms) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms || 20000);
+  try { const r = await fetch(url, { signal: ac.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) { const er = new Error('HTTP ' + r.status); er.status = r.status; er.retryAfter = r.headers.get('retry-after'); throw er; } return r; } finally { clearTimeout(t); }
+}
+async function libSearchCommons(q) {
+  const u = LIB.API + '?' + new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', origin: '*', generator: 'search', gsrnamespace: '6', gsrlimit: '15',
+    gsrsearch: q + ' filetype:audio', prop: 'imageinfo', iiprop: 'url|mime|size|extmetadata', iiextmetadatafilter: 'LicenseShortName|LicenseUrl|Artist|ObjectName|AttributionRequired' });
+  const j = await (await libFetch(u)).json();
+  if (j.error) throw new Error(j.error.info || j.error.code);
+  const pages = ((j.query && j.query.pages) || []).slice().sort((a, b) => (a.index || 0) - (b.index || 0));
+  return pages.filter((p) => p.imageinfo && p.imageinfo[0] && /^(audio\/|application\/ogg)/.test(p.imageinfo[0].mime || '')).map((p) => {
+    const ii = p.imageinfo[0], m = ii.extmetadata || {}, val = (k) => libPlain(m[k] && m[k].value);
+    return { title: val('ObjectName') || p.title.replace(/^File:/, '').replace(/\.[^.]+$/, ''), author: val('Artist') || 'unknown', license: val('LicenseShortName') || 'license unknown', licenseUrl: (m.LicenseUrl && m.LicenseUrl.value) || '',
+      seconds: ii.duration || 0, size: ii.size || 0, fileUrl: ii.url, sourceUrl: ii.descriptionurl || ('https://commons.wikimedia.org/wiki/' + encodeURIComponent(p.title)), fileName: p.title.replace(/^File:/, '') };
+  });
+}
+const libCache = new Map(); // last results per source+query+filter, in memory only: saves anonymous API calls
+async function libSearchOpenverse(q, allowBy) {
+  const lic = allowBy ? 'cc0,pdm,by,by-sa' : 'cc0,pdm';
+  const u = 'https://api.openverse.org/v1/audio/?' + new URLSearchParams({ q, page_size: '20', license: lic, mature: 'false' });
+  const j = await (await libFetch(u)).json();
+  return (j.results || []).filter((r) => r.url).map((r) => ({ title: r.title || 'untitled', author: r.creator || 'unknown', license: String(r.license || '').toUpperCase().replace(/^BY/, 'CC BY').replace(/^CC0$/, 'CC0') + (r.license_version && !/^(cc0|pdm)$/i.test(r.license) ? ' ' + r.license_version : ''),
+    licenseUrl: r.license_url || '', seconds: (+r.duration || 0) / 1000, size: +r.filesize || 0, fileUrl: r.url, sourceUrl: r.foreign_landing_url || r.url, provider: r.provider || r.source || '', attribution: r.attribution || '', source: 'Openverse' + (r.provider ? ' / ' + r.provider : ''), blocked: false }));
+}
+async function libSearch(q) {
+  const src = $('libSrc').value, by = $('libBy').checked, key = src + '|' + (src === 'openverse' && by ? 'by' : '') + '|' + q.toLowerCase();
+  if (libCache.has(key)) return libCache.get(key);
+  const rows = src === 'commons' ? await libSearchCommons(q) : await libSearchOpenverse(q, by);
+  libCache.clear(); libCache.set(key, rows); return rows; // keep only the latest query
+}
+function libStopPreview() { if (libAudio) { try { libAudio.pause(); } catch (e) { /* ignore */ } libAudio = null; } }
+function libRenderResults() {
+  $('libResults').innerHTML = libRows.map((r, i) => '<div class="libItem" data-i="' + i + '"><div class="t"><b>' + esc(r.title) + '</b><br><span class="mute">by ' + esc(r.author) + ' &middot; ' + (r.seconds ? r.seconds.toFixed(1) + ' s' : 'length unknown') + ' &middot; ' + (r.size ? Math.ceil(r.size / 1024) + ' KB' : 'size unknown') + (r.provider ? ' &middot; ' + esc(r.provider) : '') + ' &middot; <a href="' + esc(r.sourceUrl) + '" target="_blank" rel="noopener">source</a></span><br>' + libBadge(r.license, r.licenseUrl) + (r.blocked ? ' <span class="bad">blocked: this host does not allow the page to download it. Open the source, download it, then use Choose file.</span>' : '') + '</div>' +
+    '<button class="ghost" data-a="play">Play</button><button class="ghost" data-a="stop">Stop</button><button data-a="use"' + (r.size > LIB.MAX_BYTES || r.blocked ? ' disabled title="' + (r.blocked ? 'blocked, download manually' : 'over 30 MB') + '"' : '') + '>Use for slot</button></div>').join('');
+}
+async function libDoSearch() {
+  const q = $('libQ').value.trim(); if (!q) { setLib('Type what you are looking for.', 'bad'); return; }
+  libStopPreview(); $('libGo').disabled = true; setLib('searching...');
+  try { libRows = await libSearch(q); libRenderResults(); setLib(libRows.length ? libRows.length + ' result(s) from ' + ($('libSrc').value === 'commons' ? LIB.SOURCE : 'Openverse') + '. Play streams the original file; Use cuts it to 5 s at most.' : 'Nothing found for "' + q + '". Try other words (English works best).', libRows.length ? 'mute' : 'bad'); }
+  catch (e) { libRows = []; libRenderResults(); setLib(libErr(e, 'the search'), 'bad'); }
+  finally { $('libGo').disabled = false; }
+}
+async function libUse(i) {
+  const r = libRows[i], slot = +$('libSlot').value; if (!r) return;
+  if (sndBusy) { setLib('Wait: a sound is being sent.', 'bad'); return; }
+  setLib('downloading "' + r.title + '"...');
+  try {
+    const resp = await libFetch(r.fileUrl, 60000), len = +resp.headers.get('content-length') || 0;
+    if (len > LIB.MAX_BYTES) throw new Error('the file is over 30 MB');
+    const buf = await resp.arrayBuffer();
+    if (buf.byteLength > LIB.MAX_BYTES) throw new Error('the file is over 30 MB');
+    await sndOpenEditor(slot, r.title, buf, { source: r.source || LIB.SOURCE, title: r.title, author: r.author, license: r.license, licenseUrl: r.licenseUrl, sourceUrl: r.sourceUrl, fileUrl: r.fileUrl });
+    setLib('Opened in the editor for ' + SOUND_SLOTS[slot].name + '. Trim it, then press Use.', 'ok');
+  } catch (e) {
+    if (e instanceof TypeError) { r.blocked = true; libRenderResults(); setLib('"' + r.title + '" is blocked (' + (r.provider || 'its host') + ' does not allow downloads from this page). Other results may still work.', 'bad'); }
+    else setLib(libErr(e, 'the download'), 'bad');
+  }
+}
+$('libGo').onclick = libDoSearch;
+$('libQ').onkeydown = (e) => { if (e.key === 'Enter') libDoSearch(); };
+$('libResults').onclick = (e) => {
+  const b = e.target.closest('button'), row = e.target.closest('.libItem'); if (!b || !row) return;
+  const i = +row.dataset.i, a = b.dataset.a;
+  if (a === 'play') { libStopPreview(); sndStopPreview(); libAudio = new Audio(libRows[i].fileUrl); libAudio.play().catch((err) => setLib('cannot play this file here: ' + err.message, 'bad')); }
+  else if (a === 'stop') libStopPreview();
+  else if (a === 'use') libUse(i);
+};
+// -- storage: IndexedDB keeps metadata and the converted WAV together
+function libDb() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) { rej(new Error('this browser has no IndexedDB')); return; }
+    const rq = indexedDB.open(LIB.DB, 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore(LIB.STORE, { keyPath: 'id' });
+    rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error || new Error('IndexedDB blocked'));
+  });
+}
+async function libTx(mode, fn) {
+  const db = await libDb();
+  try { return await new Promise((res, rej) => { const tx = db.transaction(LIB.STORE, mode), st = tx.objectStore(LIB.STORE); let out; const rq = fn(st); if (rq) rq.onsuccess = () => { out = rq.result; }; tx.oncomplete = () => res(out); tx.onerror = tx.onabort = () => rej(tx.error || new Error('IndexedDB write failed')); }); }
+  finally { db.close(); }
+}
+const libAll = () => libTx('readonly', (st) => st.getAll()).catch(() => libMem || []);
+async function libPut(rec) { try { await libTx('readwrite', (st) => st.put(rec)); return true; } catch (e) { libMem = (libMem || []).filter((x) => x.id !== rec.id).concat([rec]); setLib('Could not save to browser storage (' + e.message + '); kept only until you close this page. Use Export JSON.', 'bad'); return false; } }
+async function libRecord(E, slot) { // called when a library sound is accepted in the editor
+  const rec = Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), slot, slotName: SOUND_SLOTS[slot].name, date: new Date().toISOString(), rate: E.rate, seconds: E.out.seconds, wav: new Uint8Array(E.bytes) }, E.lib);
+  if (await libPut(rec) && navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (e) { /* best effort */ } }
+  libRenderMine();
+}
+async function libRenderMine() {
+  const all = (await libAll()).sort((a, b) => (b.date || '').localeCompare(a.date || '')), kb = all.reduce((n, r) => n + (r.wav ? r.wav.length : 0), 0) / 1024;
+  let est = ''; try { const e = await navigator.storage.estimate(), p = navigator.storage.persisted ? await navigator.storage.persisted() : false; est = ' &middot; browser quota ' + Math.round(e.quota / 1048576) + ' MB, ' + (p ? 'kept' : 'may be cleared if the disk is full: use Export JSON'); } catch (e) { /* no estimate */ }
+  $('libStore').innerHTML = '(' + all.length + ' sound(s), ' + Math.round(kb) + ' KB' + est + ')';
+  $('libMine').innerHTML = all.length ? all.map((r) => '<div class="libItem" data-id="' + esc(r.id) + '"><div class="t"><b>' + esc(r.title) + '</b><br><span class="mute">by ' + esc(r.author) + ' &middot; ' + esc(r.source || '') + ' &middot; ' + (r.seconds || 0).toFixed(1) + ' s, ' + Math.ceil((r.wav ? r.wav.length : 0) / 1024) + ' KB &middot; for ' + esc(r.slotName || '') + ' &middot; ' + esc((r.date || '').slice(0, 10)) + (r.sourceUrl ? ' &middot; <a href="' + esc(r.sourceUrl) + '" target="_blank" rel="noopener">source</a>' : '') + '</span><br>' + libBadge(r.license, r.licenseUrl) + '</div>' +
+    '<button class="ghost" data-a="prev">Preview</button><select data-a="slot">' + SOUND_SLOTS.map((d, k) => '<option value="' + k + '"' + (k === r.slot ? ' selected' : '') + '>' + esc(d.name) + '</option>').join('') + '</select><button data-a="put" title="Put this converted sound into the chosen slot, ready to send">Put in slot</button><button class="ghost" data-a="del">Remove</button></div>').join('')
+    : '<div class="mute">Nothing yet. Sounds you accept from the search are kept here, so you can send them again after a reflash or erase.</div>';
+}
+$('libMine').onclick = async (e) => {
+  const b = e.target.closest('button'), row = e.target.closest('.libItem'); if (!b || !row) return;
+  const rec = (await libAll()).find((r) => r.id === row.dataset.id); if (!rec) return;
+  if (b.dataset.a === 'prev') { const p = pcmOfWav(rec.wav); if (p) { libStopPreview(); sndPlayPcm(p.pcm, p.rate); } }
+  else if (b.dataset.a === 'put') {
+    if (sndBusy) { setLib('Wait: a sound is being sent.', 'bad'); return; }
+    const slot = +row.querySelector('select').value;
+    snd[slot] = { bytes: new Uint8Array(rec.wav), name: String(rec.title).slice(0, 32), seconds: rec.seconds, rate: rec.rate, pending: true };
+    renderSounds(); renderProps(true); setLib('"' + rec.title + '" is in ' + SOUND_SLOTS[slot].name + ', not sent yet. Press Send.', 'ok');
+  } else if (b.dataset.a === 'del') {
+    if (!confirm('Remove "' + rec.title + '" from My library? (Only this browser copy; the board is not touched.)')) return;
+    try { await libTx('readwrite', (st) => st.delete(rec.id)); } catch (err) { libMem = (libMem || []).filter((x) => x.id !== rec.id); }
+    libRenderMine();
+  }
+};
+// -- export / import (JSON with the WAV as base64): the manual backup that survives clearing browser data
+const libB64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const libUnB64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+async function libExportObj() { return { format: 'taptappaw-sound-library', version: 1, exported: new Date().toISOString(), sounds: (await libAll()).map((r) => Object.assign({}, r, { wav: libB64(r.wav) })) }; }
+async function libImportObj(o) {
+  if (!o || o.format !== 'taptappaw-sound-library' || !Array.isArray(o.sounds)) throw new Error('this is not a TapTapPaw sound library file');
+  let n = 0, bad = 0;
+  for (const r of o.sounds) {
+    try {
+      const wav = libUnB64(String(r.wav)); if (!wavCheck(wav).ok || !r.id) throw new Error('bad wav');
+      await libPut({ id: String(r.id), title: String(r.title || 'sound').slice(0, 80), author: String(r.author || 'unknown').slice(0, 120), license: String(r.license || ''), licenseUrl: String(r.licenseUrl || ''), source: String(r.source || ''), sourceUrl: String(r.sourceUrl || ''), fileUrl: String(r.fileUrl || ''),
+        slot: Math.max(0, Math.min(SND.SLOTS - 1, r.slot | 0)), slotName: String(r.slotName || ''), date: String(r.date || ''), rate: +r.rate || 16000, seconds: +r.seconds || 0, wav }); n++;
+    } catch (e) { bad++; }
+  }
+  return { n, bad };
+}
+$('libExport').onclick = async () => {
+  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify(await libExportObj(), null, 1)], { type: 'application/json' }));
+  a.href = url; a.download = 'taptappaw-sound-library.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+};
+$('libImport').onclick = () => {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    try { const r = await libImportObj(JSON.parse(await f.text())); libRenderMine(); setLib('Imported ' + r.n + ' sound(s)' + (r.bad ? ', skipped ' + r.bad + ' that were damaged' : '') + '.', r.bad ? 'bad' : 'ok'); }
+    catch (e) { setLib('Import failed: ' + e.message, 'bad'); }
+  };
+  inp.click();
+};
+$('libCredits').onclick = async () => {
+  const t = (await libAll()).map((r) => '"' + r.title + '" by ' + r.author + ', ' + r.license + (r.licenseUrl ? ' (' + r.licenseUrl + ')' : '') + ', ' + r.sourceUrl + (r.source ? ' [' + r.source + ']' : '')).join('\n');
+  try { await navigator.clipboard.writeText(t); setLib('Credits copied (' + t.split('\n').filter(Boolean).length + ' line(s)).', 'ok'); } catch (e) { setLib('Could not copy: ' + e.message, 'bad'); }
+};
+$('libSlot').innerHTML = SOUND_SLOTS.map((d, k) => '<option value="' + k + '">' + esc(d.name) + '</option>').join('');
+libRenderMine();
+Object.assign(window.ttpDebug, { libSearch, libUse, libAll, libExportObj, libImportObj, libRenderMine, get libRows() { return libRows; } });
 
 // ---- start: the last draft from this browser, else a template ----
 (function initBuilder() {

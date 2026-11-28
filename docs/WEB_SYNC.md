@@ -77,7 +77,28 @@ pomodoro end, reminder and four button sounds. For each slot:
 
 **Check board** asks the board which slots hold a custom sound (and how big) and shows the free storage, which pictures share. Names of
 sounds are remembered per browser for the sounds it sent; a sound sent from somewhere else shows as "sent from somewhere else".
-The audio itself is not kept in the browser: the board is the store (choose the file again to change a sound).
+By default the audio itself is not kept in the browser: the board is the store (choose the file again to change a sound). The sound
+library below is the exception: sounds you accept from a library search are also kept in the browser (see next section).
+
+#### Search a sound library
+
+**Search a sound library** (in the Sounds section) looks up free sounds without leaving the page. Type a query (duck quack, cat meow,
+click), pick a source and press Search. Each result shows title, author, license, duration and a Play button. **Use for slot** downloads
+the file in the browser and opens it in the same editor as **Choose file** (cut, trim silence, loudness, quality), so nothing changes
+about what is sent to the board.
+
+- **Openverse** (default, `api.openverse.org`, no key) searches CC0 and public-domain audio (mostly Freesound). Tick *also allow CC BY /
+  BY-SA* to include sounds that need credit. **Wikimedia Commons** is a fallback source (free licenses only, fewer sound effects).
+- Some hosts block downloads from a web page (CORS). Those rows say "blocked, download manually" and link to the source page; save the
+  file and use **Choose file**. HTTP 429 means the anonymous rate limit was hit: wait (the message shows the wait when the server
+  says it) and search again. The last results per query are cached in memory.
+- **My library** lists every sound you accepted from a search, with title, source, author, license, slot and date, and keeps the
+  converted WAV in the browser's IndexedDB (a few hundred KB at most). **Preview**, **Put in slot** (send it to the board again, for
+  example after a reflash or erase), **Remove**, **Export JSON** / **Import JSON** (backup, imported WAVs are validated) and **Copy
+  credits** (author and license text for sounds that need attribution).
+- Browser storage is per site: the library lives under `elinxie.github.io` for this browser profile and is lost if site data is
+  cleared. Export JSON is the backup. No account, key or token is used and nothing is uploaded anywhere except the search and download
+  requests to the chosen source.
 
 Button sounds: select a Button widget in the builder and set **Press sound** to Custom 1..4. The layout then needs firmware
 feature level 3; the page checks before sending.
