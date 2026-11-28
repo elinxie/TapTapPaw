@@ -1,5 +1,6 @@
 #include "accessory.h"
 #include "animation.h"
+#include "power.h"
 #include "esp32-hal.h"
 #include "ui/ui.h"
 
@@ -8,6 +9,9 @@ Preferences pref;
 bool flip = false;
 
 //---------------- Sounding -------------------------
+
+bool invert_flip = INVERT_COLORS_DEFAULT;
+bool use_fahrenheit = USE_FAHRENHEIT_DEFAULT;
 
 uint8_t volume = 80;
 bool sound_on = true;
@@ -46,7 +50,9 @@ void beep() {
  // initSpeaker();
   playToneWithVolume(2000, volume, 250);
 }
+volatile uint32_t click_mute_until = 0; // millis(): a custom sound is starting, skip the click tone until then
 void clickSound() {//keyboard click sound
+  if ((int32_t)(millis() - click_mute_until) < 0) return;
  // initSpeaker();
   playToneWithVolume(8000, volume, 1);
   
@@ -70,6 +76,10 @@ unsigned long dimTimer = 0;
 
 void autoDim() {
   if (millis() - dimTimer > 3000) {
+    if (power_state() != POWER_ACTIVE) { // idle dim / sleep owns the backlight right now
+      dimTimer = millis();
+      return;
+    }
     int light = analogRead(LDR_PIN); // read light
     // Serial.printf("LDR: %d\n",light);
     if (light > LIGHT_LEVEL) { // low light
@@ -125,6 +135,17 @@ void load_config() {
     lv_obj_clear_state(ui_setting_Switch_sound      , LV_STATE_CHECKED);
   } 
 
+  invert_flip = pref.getBool("invert", INVERT_COLORS_DEFAULT);
+  use_fahrenheit = pref.getBool("fahr", USE_FAHRENHEIT_DEFAULT);
+  tft.invertDisplay(invert_flip); // XOR with the panel's default inversion (LovyanGFX Panel_LCD::setInvert)
+
+  pref.end();
+}
+
+void save_display_prefs() {
+  pref.begin("config", false);
+  pref.putBool("invert", invert_flip);
+  pref.putBool("fahr", use_fahrenheit);
   pref.end();
 }
 
@@ -135,8 +156,126 @@ void save_config() {
   pref.putUChar("brightness", brightness);
   pref.putUChar("volume", volume);
   pref.putBool("sound_on", sound_on); 
+  pref.putBool("invert", invert_flip);
+  pref.putBool("fahr", use_fahrenheit);
   pref.end();
   beep();
+}
+
+//--------------- physical keys (MX switches) --------------
+// Each switch connects one GPIO to GND. Internal pull-up keeps the pin HIGH; pressed = LOW.
+#if KEYS_ENABLED
+static const int8_t key_pins[] = {KEY1_PIN, KEY2_PIN, KEY3_PIN};
+static const uint8_t NUM_KEYS = sizeof(key_pins) / sizeof(key_pins[0]);
+static bool key_down[NUM_KEYS];
+static uint32_t key_changed_at[NUM_KEYS];
+
+void keys_init() {
+  for (uint8_t i = 0; i < NUM_KEYS; i++) {
+    key_down[i] = false;
+    key_changed_at[i] = 0;
+    if (key_pins[i] < 0) continue;
+    // GPIO 34-39 are input-only and have no internal pull-up: use an external resistor there.
+    pinMode(key_pins[i], key_pins[i] >= 34 ? INPUT : INPUT_PULLUP);
+  }
+}
+
+static uint32_t key_down_at[NUM_KEYS];
+static bool key_long_fired[NUM_KEYS];
+static bool key_pending[NUM_KEYS]; // press edge not yet reported
+static bool combo_latched = false;
+static bool combo_long_fired = false;
+static uint32_t combo_at = 0;
+
+bool keys_poll(KeyEvent &ev) {
+  uint32_t now = millis();
+
+  // 1) debounce + edge detection
+  for (uint8_t i = 0; i < NUM_KEYS; i++) {
+    if (key_pins[i] < 0) continue;
+    bool down = (digitalRead(key_pins[i]) == LOW);
+    if (down != key_down[i] && (now - key_changed_at[i]) > KEY_DEBOUNCE_MS) {
+      key_changed_at[i] = now;
+      key_down[i] = down;
+      if (down) {
+        key_pending[i] = true;
+        key_down_at[i] = now;
+        key_long_fired[i] = false;
+      }
+    }
+  }
+
+  // 2) combo (Key1 + Key2). Needs both pins enabled.
+  bool both = key_pins[0] >= 0 && key_pins[1] >= 0 && key_down[0] && key_down[1];
+  bool any = false;
+  for (uint8_t i = 0; i < NUM_KEYS; i++) any = any || key_down[i];
+  if (!any) {
+    combo_latched = false;
+    combo_long_fired = false;
+  }
+  if (both && !combo_latched) {
+    combo_latched = true;
+    combo_long_fired = false;
+    combo_at = now;
+    for (uint8_t i = 0; i < NUM_KEYS; i++) { // swallow the single-key events of this chord
+      key_pending[i] = false;
+      key_long_fired[i] = true;
+    }
+    ev = {0, KEY_EVT_COMBO};
+    return true;
+  }
+  if (combo_latched) {
+    if (both && !combo_long_fired && (now - combo_at) >= KEY_COMBO_LONG_MS) {
+      combo_long_fired = true;
+      ev = {0, KEY_EVT_COMBO_LONG};
+      return true;
+    }
+    for (uint8_t i = 0; i < NUM_KEYS; i++) key_pending[i] = false; // no stray taps while chord is held
+    return false;
+  }
+
+  // 3) single-key press edges, then long holds
+  for (uint8_t i = 0; i < NUM_KEYS; i++) {
+    if (key_pending[i]) {
+      key_pending[i] = false;
+      ev = {(uint8_t)(i + 1), KEY_EVT_PRESS};
+      return true;
+    }
+  }
+  for (uint8_t i = 0; i < NUM_KEYS; i++) {
+    if (key_pins[i] >= 0 && key_down[i] && !key_long_fired[i] && (now - key_down_at[i]) >= KEY_LONG_MS) {
+      key_long_fired[i] = true;
+      ev = {(uint8_t)(i + 1), KEY_EVT_LONG};
+      return true;
+    }
+  }
+  return false;
+}
+
+void keys_swallow_held() {
+  for (uint8_t i = 0; i < NUM_KEYS; i++) {
+    key_pending[i] = false;
+    if (key_down[i]) key_long_fired[i] = true; // the key that woke the display must not also fire a long press
+  }
+}
+#else
+void keys_init() {}
+bool keys_poll(KeyEvent &ev) { return false; }
+void keys_swallow_held() {}
+#endif
+
+// lifetime tap counter (physical keys only)
+uint32_t tap_count_load() {
+  pref.begin("config", false);
+  uint32_t v = pref.getUInt("taps", 0);
+  pref.end();
+  return v;
+}
+
+void tap_count_save(uint32_t count) {
+  pref.begin("config", false);
+  pref.putUInt("taps", count);
+  pref.end();
 }
 
 //--------------- LittleFS for LVGL --------------

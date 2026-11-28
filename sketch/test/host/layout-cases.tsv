@@ -1,0 +1,147 @@
+# <error name>\t<layout json>. Shared by layout_core_test.cpp (firmware parser) and web-sync/test-layout.mjs (page validator).
+ok	{"v":1,"pg":[{}]}
+ok	{"v":1,"pg":[{"m":1}]}
+ok	{"v":1,"rot":3,"pg":[{"m":1},{"bg":{"t":"s","c":"#abc"},"w":[]}]}
+ok	{"v":1,"rot":600,"pg":[{"bg":{"t":"g","c":"#000000","d":"#FFFFFF"}}]}
+ok	{"v":1,"pg":[{"bg":{"t":"b","i":0}},{"bg":{"t":"b","i":5}}]}
+ok	{"v":1,"pg":[{"bg":{"t":"w"}}],"future":{"a":[1,2,{"b":null}]}}
+ok	{"v":1,"pg":[{"w":[{"t":"tc","x":230,"y":310,"w":10,"h":10,"unknown":"ignored"}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"say \"hi\" \\ ok"}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"sl","x":0,"y":0,"w":10,"h":10,"k":1}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"wx","x":0,"y":0,"w":10,"h":10,"k":2}]}]}
+empty	
+syntax error	not json
+syntax error	[]
+syntax error	{"v":1,"pg":[{}],}
+syntax error	{"v":1,"pg":[{}
+syntax error	{"v":1,"pg":[{"w":[{"t":"tc","x":"1","y":0,"w":10,"h":10}]}]}
+syntax error	{"v":"1","pg":[{}]}
+syntax error	{"v":1,"pg":{}}
+syntax error	{"v":1,"pg":[1]}
+syntax error	{"v":1,"pg":[{"w":["tc"]}]}
+syntax error	{"v":1,"pg":[{"w":[{"t":5,"x":0,"y":0,"w":10,"h":10}]}]}
+syntax error	{"v":1,"pg":[{"w":[{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"a\nb"}]}]}
+syntax error	{"v":1,"pg":[{"w":[{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":7}]}]}
+syntax error	{"v":1,"pg":[{"w":[{"t":"tc","x":0,"y":0,"w":10,"h":10,"c":null}]}]}
+trailing data	{"v":1,"pg":[{}]} x
+trailing data	{"v":1,"pg":[{}]}{}
+unsupported version	{}
+unsupported version	{"v":2,"pg":[{}]}
+unsupported version	{"v":0,"pg":[{}]}
+unsupported version	{"pg":[{}]}
+no pages	{"v":1}
+no pages	{"v":1,"pg":[]}
+too many pages	{"v":1,"pg":[{},{},{},{},{},{},{}]}
+ok	{"v":1,"pg":[{},{},{},{},{},{}]}
+value out of range	{"v":1,"rot":1,"pg":[{}]}
+value out of range	{"v":1,"rot":601,"pg":[{}]}
+value out of range	{"v":1,"rot":-5,"pg":[{}]}
+second main page	{"v":1,"pg":[{"m":1},{"m":1}]}
+bad page	{"v":1,"pg":[{"m":1,"bg":{"t":"w"}}]}
+bad page	{"v":1,"pg":[{"m":1,"w":[{"t":"tc","x":0,"y":0,"w":10,"h":10}]}]}
+value out of range	{"v":1,"pg":[{"m":2}]}
+bad page	{"v":1,"pg":[{"bg":{"t":"x"}}]}
+value out of range	{"v":1,"pg":[{"bg":{"t":"b"}}]}
+value out of range	{"v":1,"pg":[{"bg":{"t":"b","i":6}}]}
+bad color	{"v":1,"pg":[{"bg":{"t":"s"}}]}
+bad color	{"v":1,"pg":[{"bg":{"t":"g","c":"#000"}}]}
+bad color	{"v":1,"pg":[{"bg":{"t":"s","c":"red"}}]}
+bad color	{"v":1,"pg":[{"bg":{"t":"s","c":"#12345"}}]}
+bad color	{"v":1,"pg":[{"bg":{"t":"s","c":"#12345g"}}]}
+unknown widget type	{"v":1,"pg":[{"w":[{"t":"zz","x":0,"y":0,"w":10,"h":10}]}]}
+unknown widget type	{"v":1,"pg":[{"w":[{"x":0,"y":0,"w":10,"h":10}]}]}
+widget outside the 240x320 screen	{"v":1,"pg":[{"w":[{"t":"tc","y":0,"w":10,"h":10}]}]}
+widget outside the 240x320 screen	{"v":1,"pg":[{"w":[{"t":"tc","x":-1,"y":0,"w":10,"h":10}]}]}
+widget outside the 240x320 screen	{"v":1,"pg":[{"w":[{"t":"tc","x":0,"y":0,"w":0,"h":10}]}]}
+widget outside the 240x320 screen	{"v":1,"pg":[{"w":[{"t":"tc","x":231,"y":0,"w":10,"h":10}]}]}
+widget outside the 240x320 screen	{"v":1,"pg":[{"w":[{"t":"tc","x":0,"y":311,"w":10,"h":10}]}]}
+widget outside the 240x320 screen	{"v":1,"pg":[{"w":[{"t":"tc","x":10000,"y":0,"w":10,"h":10}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"sl","x":0,"y":0,"w":10,"h":10,"k":2}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"sh","x":0,"y":0,"w":10,"h":10,"k":2}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"wx","x":0,"y":0,"w":10,"h":10,"k":3}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"tc","x":0,"y":0,"w":10,"h":10,"z":2}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"tc","x":0,"y":0,"w":10,"h":10,"a":3}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"tc","x":0,"y":0,"w":10,"h":10,"o":256}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"tc","x":0,"y":0,"w":10,"h":10,"r":121}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"dc","x":0,"y":0,"w":10,"h":10,"f":2}]}]}
+bad text	{"v":1,"pg":[{"w":[{"t":"tx","x":0,"y":0,"w":10,"h":10}]}]}
+bad text	{"v":1,"pg":[{"w":[{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":""}]}]}
+bad text	{"v":1,"pg":[{"w":[{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwxy"}]}]}
+too many widgets	{"v":1,"pg":[{"w":[{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10}]}]}
+too many widgets	{"v":1,"pg":[{"w":[{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10}]},{"w":[{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10}]},{"w":[{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10}]},{"w":[{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10},{"t":"tc","x":0,"y":0,"w":10,"h":10}]}]}
+text pool full	{"v":1,"pg":[{"w":[{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"}]},{"w":[{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"}]},{"w":[{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"},{"t":"tx","x":0,"y":0,"w":10,"h":10,"s":"abcdefghijklmnopqrstuvwx"}]}]}
+
+widget outside the 240x320 screen	{"v":1,"pg":[{"w":[{"t":"sh","x":0,"y":0,"w":320,"h":2}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"sh","x":0,"y":0,"w":240,"h":320}]}]}
+widget outside the 240x320 screen	{"v":1,"pg":[{"w":[{"t":"mc","x":100,"y":0,"w":200,"h":132}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"ct","x":0,"y":100,"w":240,"h":132}]}]}
+widget outside the 240x320 screen	{"v":1,"pg":[{"w":[{"t":"ct","x":0,"y":0,"w":200,"h":132}]}]}
+widget outside the 240x320 screen	{"v":1,"pg":[{"w":[{"t":"ct","x":10,"y":0,"w":240,"h":132}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"pm","x":0,"y":0,"w":10,"h":10}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"pm","x":0,"y":0,"w":10,"h":10,"p":50,"b":10}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"pm","x":0,"y":0,"w":10,"h":10,"p":0}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"pm","x":0,"y":0,"w":10,"h":10,"p":181}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"pm","x":0,"y":0,"w":10,"h":10,"b":61}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"cd","x":0,"y":0,"w":10,"h":10,"p":1020,"s":"Home time"}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"cd","x":0,"y":0,"w":10,"h":10}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"cd","x":0,"y":0,"w":10,"h":10,"p":1440}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"sw","x":0,"y":0,"w":10,"h":10}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"dt","x":0,"y":0,"w":10,"h":10,"k":2}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"dt","x":0,"y":0,"w":10,"h":10,"k":3}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"fs","x":0,"y":0,"w":10,"h":10}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"fs","x":0,"y":0,"w":10,"h":10,"s":"On a call"}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"bt","x":0,"y":0,"w":10,"h":10,"e":15,"s":"Play"}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"bt","x":0,"y":0,"w":10,"h":10,"e":19,"g":1050,"s":"Copy"}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"bt","x":0,"y":0,"w":10,"h":10,"s":"x"}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"bt","x":0,"y":0,"w":10,"h":10,"e":21,"s":"x"}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"bt","x":0,"y":0,"w":10,"h":10,"e":64,"s":"x"}]}]}
+bad text	{"v":1,"pg":[{"w":[{"t":"bt","x":0,"y":0,"w":10,"h":10,"e":1}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"bt","x":0,"y":0,"w":10,"h":10,"e":19,"g":65536,"s":"x"}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"sp","x":0,"y":0,"w":10,"h":10}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"aa","x":0,"y":0,"w":96,"h":96}]}]}
+widget outside the 240x320 screen	{"v":1,"pg":[{"w":[{"t":"aa","x":0,"y":0,"w":64,"h":64}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"rm","x":0,"y":0,"w":10,"h":10,"k":1,"p":45}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"rm","x":0,"y":0,"w":10,"h":10,"p":4}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"pc","x":0,"y":0,"w":10,"h":10,"i":7}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"pc","x":0,"y":0,"w":10,"h":10}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"pc","x":0,"y":0,"w":10,"h":10,"i":8}]}]}
+ok	{"v":1,"pg":[{"bg":{"t":"i","i":3}}]}
+value out of range	{"v":1,"pg":[{"bg":{"t":"i"}}]}
+value out of range	{"v":1,"pg":[{"bg":{"t":"b","i":7}}]}
+ok	{"v":1,"pg":[{"bg":{"t":"b","i":5}}]}
+ok	{"v":1,"pg":[{"w":[{"t":"pt","x":40,"y":100,"w":160,"h":132,"n":17}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"pt","x":0,"y":0,"w":160,"h":132}]}]}
+widget outside the 240x320 screen	{"v":1,"pg":[{"w":[{"t":"pt","x":0,"y":0,"w":150,"h":132}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"pt","x":0,"y":0,"w":160,"h":132,"n":32}]}]}
+syntax error	{"v":1,"pg":[{"w":[{"t":"pt","x":0,"y":0,"w":160,"h":132,"n":"cat"}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"bt","x":0,"y":0,"w":10,"h":10,"e":1,"s":"A","u":0}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"bt","x":0,"y":0,"w":10,"h":10,"e":1,"s":"A","u":4}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"bt","x":0,"y":0,"w":10,"h":10,"e":1,"s":"A","u":5}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"bt","x":0,"y":0,"w":10,"h":10,"e":1,"s":"A","u":-1}]}]}
+syntax error	{"v":1,"pg":[{"w":[{"t":"bt","x":0,"y":0,"w":10,"h":10,"e":1,"s":"A","u":"1"}]}]}
+syntax error	{"v":1,"pg":[{"w":[{"t":"bt","x":0,"y":0,"w":10,"h":10,"e":1,"s":"A","u":1.5}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"gf","x":0,"y":0,"w":128,"h":128,"i":0}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"gf","x":10,"y":10,"w":60,"h":60,"i":3}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"gf","x":0,"y":0,"w":64,"h":64,"i":4}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"gf","x":0,"y":0,"w":64,"h":64}]}]}
+widget outside the 240x320 screen	{"v":1,"pg":[{"w":[{"t":"gf","x":200,"y":0,"w":64,"h":64,"i":1}]}]}
+syntax error	{"v":1,"pg":[{"w":[{"t":"gf","x":0,"y":0,"w":64,"h":64,"i":"a"}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"nt","x":0,"y":0,"w":200,"h":80,"s":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"}]}]}
+bad text	{"v":1,"pg":[{"w":[{"t":"nt","x":0,"y":0,"w":200,"h":80,"s":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"}]}]}
+bad text	{"v":1,"pg":[{"w":[{"t":"tx","x":0,"y":0,"w":200,"h":20,"s":"ttttttttttttttttttttttttt"}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"tx","x":0,"y":0,"w":200,"h":20,"s":"tttttttttttttttttttttttt"}]}]}
+bad text	{"v":1,"pg":[{"w":[{"t":"nt","x":0,"y":0,"w":200,"h":80}]}]}
+bad text	{"v":1,"pg":[{"w":[{"t":"nt","x":0,"y":0,"w":200,"h":80,"s":""}]}]}
+ok	{"v":1,"pg":[{"w":[{"s":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","t":"nt","x":0,"y":0,"w":200,"h":80,"z":1,"a":1,"c":"#ff0"}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"ne","x":0,"y":0,"w":220,"h":44,"s":"09:30 Standup|13:00 Lunch"}]}]}
+bad text	{"v":1,"pg":[{"w":[{"t":"ne","x":0,"y":0,"w":220,"h":44}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"tm","x":0,"y":0,"w":104,"h":52,"p":5}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"tm","x":0,"y":0,"w":104,"h":52,"p":180,"s":"Tea","z":1,"r":8,"c":"#fff"}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"tm","x":0,"y":0,"w":104,"h":52}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"tm","x":0,"y":0,"w":104,"h":52,"p":0}]}]}
+value out of range	{"v":1,"pg":[{"w":[{"t":"tm","x":0,"y":0,"w":104,"h":52,"p":181}]}]}
+bad text	{"v":1,"pg":[{"w":[{"t":"tm","x":0,"y":0,"w":104,"h":52,"p":5,"s":"ttttttttttttttttttttttttt"}]}]}
+ok	{"v":1,"pg":[{"w":[{"t":"nt","x":0,"y":0,"w":10,"h":10,"s":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"},{"t":"nt","x":0,"y":20,"w":10,"h":10,"s":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"},{"t":"nt","x":0,"y":40,"w":10,"h":10,"s":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"},{"t":"nt","x":0,"y":60,"w":10,"h":10,"s":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"},{"t":"nt","x":0,"y":80,"w":10,"h":10,"s":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"}]}]}
+text pool full	{"v":1,"pg":[{"w":[{"t":"nt","x":0,"y":0,"w":10,"h":10,"s":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"},{"t":"nt","x":0,"y":20,"w":10,"h":10,"s":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"},{"t":"nt","x":0,"y":40,"w":10,"h":10,"s":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"},{"t":"nt","x":0,"y":60,"w":10,"h":10,"s":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"},{"t":"nt","x":0,"y":80,"w":10,"h":10,"s":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"},{"t":"nt","x":0,"y":100,"w":10,"h":10,"s":"xxxxxxxxxx"}]}]}
