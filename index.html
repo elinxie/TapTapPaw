@@ -273,6 +273,43 @@
     <h2>Log</h2>
     <div id="log"></div>
   </section>
+
+  <!-- ===== ABOUT THIS PAGE (self-contained: this HTML block + the ABOUT_PAGE script near the end of the main script) ===== -->
+  <style>
+    #aboutPage summary { cursor:pointer; color:var(--acc); font-weight:600; }
+    #aboutPage summary .mute { font-weight:400; margin-left:8px; }
+    #aboutPage a { color:var(--acc); }
+    #aboutPage code { background:#14111a; padding:1px 5px; border-radius:4px; }
+    #aboutPage .links { display:flex; flex-wrap:wrap; gap:6px 16px; margin:8px 0; }
+    #aboutPage dl { display:grid; grid-template-columns:auto 1fr; gap:3px 12px; margin:8px 0; }
+    #aboutPage dt { color:var(--mute); } #aboutPage dd { margin:0; word-break:break-all; }
+    #aboutPage ol { margin:6px 0 0 18px; padding:0; }
+  </style>
+  <section id="aboutPage">
+    <details>
+      <summary>About this page <span class="mute" id="abSummary"></span></summary>
+      <dl>
+        <dt>Branch</dt><dd id="abBranch"></dd>
+        <dt>Build</dt><dd id="abBuild"></dd>
+        <dt>This page</dt><dd id="abUrl"></dd>
+      </dl>
+      <div class="row">
+        <button id="abCheck" class="ghost">Check for update</button>
+        <button id="abRefresh" class="ghost">Refresh page</button>
+        <span id="abMsg" class="mute" role="status" aria-live="polite"></span>
+      </div>
+      <div class="mute">Check for update asks GitHub (public API, no sign-in, nothing is sent from this page) for the newest commit on this branch. Refresh page reloads without the browser cache. Saved layouts, sounds and settings stay in this browser and are never cleared.</div>
+      <div class="links" id="abLinks"></div>
+      <div class="mute">Change this page from anywhere (no install):
+        <ol>
+          <li>Open <b>Edit in the browser</b> above (github.dev) and edit <code id="abSrcPath"></code> on the <code id="abSrcBranch"></code> branch.</li>
+          <li>Commit to a new branch and open a pull request into <code id="abSrcBranch2"></code>.</li>
+          <li>The live page is a copy: a page-only pull request puts that <code>index.html</code> into <code id="abLiveBranch"></code> (steps: docs/WEB_SYNC.md, "Publishing the page"). Afterwards set <code>PAGE_BRANCH</code> in that copy back to its own branch.</li>
+        </ol>
+      </div>
+    </details>
+  </section>
+  <!-- ===== END ABOUT THIS PAGE (html) ===== -->
 </main>
 
 <script>
@@ -2628,6 +2665,75 @@ if (navigator.getBattery) navigator.getBattery().then((b) => {
   battery = b; const upd = () => ($('batt').textContent = Math.round(b.level * 100) + '%' + (b.charging ? ' (charging)' : ''));
   upd(); b.addEventListener('levelchange', upd); b.addEventListener('chargingchange', upd);
 }).catch(() => {});
+// ===== ABOUT THIS PAGE (script): branch/build info, update check, refresh, git links. Self-contained; change ABOUT_PAGE only. =====
+(function () {
+  const ABOUT_PAGE = {
+    PAGE_BRANCH: 'gh-pages',        // the branch THIS copy of the file lives on ('feature/sound-library' in the source copy, 'gh-pages' on the live copy)
+    PAGE_PATH: 'index.html',            // this file's path on that branch
+    BUILD: '2026-11-28 (on 19eb231)',               // build id: date + the commit this copy was made on; change it when you publish
+    BUILT_AT: '2026-11-28T23:35:00Z',          // when this copy was made (UTC); the update check compares GitHub's newest commit with this
+    REPO: 'elinxie/TapTapPaw',      // owner/repo
+    SOURCE_BRANCH: 'feature/sound-library', SOURCE_PATH: 'web-sync/index.html', // where the page is edited
+    LIVE_BRANCH: 'gh-pages', LIVE_PATH: 'index.html',                           // where the live copy is published
+  };
+  const C = ABOUT_PAGE, g = (id) => document.getElementById(id);
+  const gh = 'https://github.com/' + C.REPO, dev = 'https://github.dev/' + C.REPO;
+  const seg = (s) => s.split('/').map(encodeURIComponent).join('/');
+  const pageUrl = () => { const u = new URL(location.href); u.searchParams.delete('v'); u.hash = ''; return u.href; };
+  const say = (t, cls) => { const m = g('abMsg'); m.textContent = t; m.className = cls || 'mute'; };
+  g('abBranch').textContent = C.PAGE_BRANCH; g('abBuild').textContent = C.BUILD; g('abUrl').textContent = pageUrl();
+  g('abSummary').textContent = C.PAGE_BRANCH + ' · ' + C.BUILD;
+  g('abSrcPath').textContent = C.SOURCE_PATH; g('abSrcBranch').textContent = g('abSrcBranch2').textContent = C.SOURCE_BRANCH;
+  g('abLiveBranch').textContent = C.LIVE_BRANCH + ' (' + C.LIVE_PATH + ')';
+  const links = [
+    ['Repository', gh],
+    ['This file on ' + C.PAGE_BRANCH, `${gh}/blob/${seg(C.PAGE_BRANCH)}/${seg(C.PAGE_PATH)}`],
+    ['History of ' + C.PAGE_BRANCH, `${gh}/commits/${seg(C.PAGE_BRANCH)}`],
+    ['Open pull requests', gh + '/pulls'],
+    ['Edit in the browser (' + C.SOURCE_BRANCH + ')', `${dev}/blob/${seg(C.SOURCE_BRANCH)}/${seg(C.SOURCE_PATH)}`],
+    ['Edit live copy in the browser (' + C.LIVE_BRANCH + ')', `${dev}/blob/${seg(C.LIVE_BRANCH)}/${seg(C.LIVE_PATH)}`],
+    ['Open an issue', gh + '/issues/new'],
+  ];
+  for (const [label, href] of links) {
+    const a = document.createElement('a'); a.textContent = label; a.href = href; a.target = '_blank'; a.rel = 'noopener';
+    g('abLinks').appendChild(a);
+  }
+  let checking = false;
+  async function check() {
+    if (checking) return; checking = true; g('abCheck').disabled = true; say('Checking GitHub...');
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 10000);
+    try {
+      const url = `https://api.github.com/repos/${C.REPO}/commits?sha=${encodeURIComponent(C.PAGE_BRANCH)}&per_page=1`;
+      const r = await fetch(url, { credentials: 'omit', cache: 'no-store', signal: ctl.signal, headers: { Accept: 'application/vnd.github+json' } });
+      if (r.status === 403 || r.status === 429) { say('GitHub says too many requests from this network (limit 60 per hour without sign-in). Try again later, or use the History link.', 'bad'); return; }
+      if (r.status === 404) { say(`GitHub does not know the branch "${C.PAGE_BRANCH}" (renamed or deleted?). Change PAGE_BRANCH in this page.`, 'bad'); return; }
+      if (!r.ok) { say('GitHub answered with an error (' + r.status + '). Try again later.', 'bad'); return; }
+      const list = await r.json(), c = Array.isArray(list) ? list[0] : null;
+      if (!c || !c.sha) { say('GitHub sent an answer this page does not understand.', 'bad'); return; }
+      const when = (c.commit && c.commit.committer && c.commit.committer.date) || (c.commit && c.commit.author && c.commit.author.date) || '';
+      const msg = String((c.commit && c.commit.message) || '').split('\n')[0].slice(0, 100);
+      const day = when ? when.slice(0, 10) : '?';
+      const t = Date.parse(when), built = Date.parse(C.BUILT_AT);
+      if (!isNaN(t) && !isNaN(built) && t > built) say(`Newer version on GitHub: ${day} ${msg} (${c.sha.slice(0, 7)}). Press Refresh page (after the site has been updated).`, 'ok');
+      else say(`Up to date: newest commit on ${C.PAGE_BRANCH} is ${day} ${msg} (${c.sha.slice(0, 7)}).`, 'ok');
+    } catch (e) {
+      say(e && e.name === 'AbortError' ? 'GitHub did not answer in 10 seconds.' : 'Could not reach GitHub (offline, or the network blocks api.github.com).', 'bad');
+    } finally { clearTimeout(timer); checking = false; g('abCheck').disabled = false; }
+  }
+  function refresh() {
+    const busy = [];
+    if (typeof active !== 'undefined' && active && !dry) busy.push('The board is connected: reloading disconnects it.');
+    if (typeof active !== 'undefined' && active && dry) busy.push('Dry run is on: reloading stops it.');
+    if (typeof sending !== 'undefined' && sending) busy.push('A layout is being sent to the board.');
+    if (typeof sndBusy !== 'undefined' && sndBusy) busy.push('A sound is being sent to the board.');
+    if (typeof artBusy !== 'undefined' && artBusy) busy.push('Album art is being sent to the board.');
+    if (busy.length && !confirm(busy.join('\n') + '\n\nSaved layouts, sounds and settings are kept in this browser. Reload anyway?')) { say('Reload cancelled.'); return; }
+    const u = new URL(location.href); u.searchParams.set('v', Date.now().toString(36)); location.href = u.href;
+  }
+  g('abCheck').addEventListener('click', check);
+  g('abRefresh').addEventListener('click', refresh);
+})();
+// ===== END ABOUT THIS PAGE (script) =====
 } // end of the UI block (skipped in the Spotify sign-in popup)
 </script>
 </body>
