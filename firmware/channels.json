@@ -1,6 +1,33 @@
 {
   "channels": [
     {
+      "channel": "main",
+      "branch": "main",
+      "sha": "14f29db79288a0af1dc1fc945067bb162f7c4ab1",
+      "built": "2026-11-28 23:46 UTC",
+      "flags": "-DINVERT_COLORS_DEFAULT=1",
+      "envs": [
+        {
+          "env": "esp32dev",
+          "label": "Standard (USB serial)",
+          "manifest": "firmware/main/manifest-esp32dev.json",
+          "app_bytes": 1353504
+        },
+        {
+          "env": "esp32dev_wifi",
+          "label": "WiFi mode (NTP + weather, no computer)",
+          "manifest": "firmware/main/manifest-esp32dev_wifi.json",
+          "app_bytes": 2076064
+        },
+        {
+          "env": "esp32dev_ble",
+          "label": "Bluetooth keyboard buttons",
+          "manifest": "firmware/main/manifest-esp32dev_ble.json",
+          "app_bytes": 1735504
+        }
+      ]
+    },
+    {
       "channel": "ci-firmware-pages",
       "branch": "ci/firmware-pages",
       "sha": "ef8096d4ed70cec2a6aa231357096bfbd9e90f34",
