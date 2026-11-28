@@ -49,6 +49,15 @@ git -C /tmp/ttp-pages commit -am "Update web-sync page" && git -C /tmp/ttp-pages
 git worktree remove /tmp/ttp-pages
 ```
 
+After copying, set `PAGE_BRANCH` in the `ABOUT_PAGE` block near the end of the script to `'gh-pages'` (the copy would otherwise keep the source
+branch name), for example `sed -i "s/PAGE_BRANCH: *'[^']*'/PAGE_BRANCH: 'gh-pages'/" /tmp/ttp-pages/index.html` before the commit.
+
+The page has an **About this page** strip at the bottom (collapsed). It shows the branch and build the file was made from, **Check for update**
+(asks the public GitHub API for the newest commit on that branch; no sign-in, 60 requests per hour per network), **Refresh page** (reloads
+without the cache; it asks first if the board is connected or something is being sent; saved layouts and sounds are never cleared) and links
+to the repository, the file, history, pull requests, **Edit in the browser** (github.dev, nothing to install) and a new issue. Branch, path,
+repository and build id are in the one `ABOUT_PAGE` object; update `BUILD` and `BUILT_AT` when you publish a new copy.
+
 ### Widget builder (packets `0x0B`-`0x11`)
 
 The **Widget builder** section designs the board's home screen: pages of widgets, backgrounds, templates, export/import, and

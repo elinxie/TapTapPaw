@@ -19,6 +19,7 @@ All notable changes to this project will be documented in this file.
 - Added: custom sounds (Phase 4a): the web page converts any audio file to the board's WAV format, previews it and uploads it to one of 15 sound slots (connected, disconnected, weather, pet tap, pomodoro end, reminder, four button sounds). Stored as `/snd/<slot>.wav` next to the originals; "Reset sound" deletes only the custom copy. Upload kind 3, `[3, slot]` query/reset, PLAY packet `0x14`, button widget key `u`, feature level 3.
 - Added: sound library search on the web page (Openverse, Wikimedia Commons fallback): search free sounds, preview, send one to the trim editor for a slot, and keep accepted sounds in a browser library (IndexedDB) with export/import JSON and "Put in slot" to re-send. Page only; no firmware change.
 - Added: web page sound editor adds 10 KB of end padding by default (the board cuts the last ~0.26-0.5 s of every sound, so short sounds were silent) and logs a sound EQ/level line (peak, level, 8-band spectrum, tail silence, how much the board would cut) on Use and under the editor Result.
+- Added: "About this page" strip on the web page: branch and build, Check for update (GitHub API), Refresh page (asks first when connected or sending), and links to the repository, file, history, pull requests, github.dev editing and issues. Page only.
 
 The format is based on Keep a Changelog, and this project adheres to Semantic Versioning.
 
