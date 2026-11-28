@@ -2191,7 +2191,7 @@ async function libSearch(q) {
 function libStopPreview() { if (libAudio) { try { libAudio.pause(); } catch (e) { /* ignore */ } libAudio = null; } }
 function libRenderResults() {
   $('libResults').innerHTML = libRows.map((r, i) => '<div class="libItem" data-i="' + i + '"><div class="t"><b>' + esc(r.title) + '</b><br><span class="mute">by ' + esc(r.author) + ' &middot; ' + (r.seconds ? r.seconds.toFixed(1) + ' s' : 'length unknown') + ' &middot; ' + (r.size ? Math.ceil(r.size / 1024) + ' KB' : 'size unknown') + (r.provider ? ' &middot; ' + esc(r.provider) : '') + ' &middot; <a href="' + esc(r.sourceUrl) + '" target="_blank" rel="noopener">source</a></span><br>' + libBadge(r.license, r.licenseUrl) + (r.blocked ? ' <span class="bad">blocked: this host does not allow the page to download it. Open the source, download it, then use Choose file.</span>' : '') + '</div>' +
-    '<button class="ghost" data-a="play">Play</button><button class="ghost" data-a="stop">Stop</button><button data-a="use"' + (r.size > LIB.MAX_BYTES || r.blocked ? ' disabled title="' + (r.blocked ? 'blocked, download manually' : 'over 30 MB') + '"' : '') + '>Use for slot</button></div>').join('');
+    '<button class="ghost" data-a="play">Play</button><button class="ghost" data-a="dl" title="Save the original file to this computer">Download</button><button class="ghost" data-a="stop">Stop</button><button data-a="use"' + (r.size > LIB.MAX_BYTES || r.blocked ? ' disabled title="' + (r.blocked ? 'blocked, download manually' : 'over 30 MB') + '"' : '') + '>Use for slot</button></div>').join('');
 }
 async function libDoSearch() {
   const q = $('libQ').value.trim(); if (!q) { setLib('Type what you are looking for.', 'bad'); return; }
@@ -2199,6 +2199,27 @@ async function libDoSearch() {
   try { libRows = await libSearch(q); libRenderResults(); setLib(libRows.length ? libRows.length + ' result(s) from ' + ($('libSrc').value === 'commons' ? LIB.SOURCE : 'Openverse') + '. Play streams the original file; Use cuts it to 5 s at most.' : 'Nothing found for "' + q + '". Try other words (English works best).', libRows.length ? 'mute' : 'bad'); }
   catch (e) { libRows = []; libRenderResults(); setLib(libErr(e, 'the search'), 'bad'); }
   finally { $('libGo').disabled = false; }
+}
+function libSaveBlob(blob, name) {
+  const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+}
+function libFileName(title, url, ext) {
+  const base = String(title || 'sound').replace(/\.(mp3|wav|ogg|oga|flac|m4a|opus)$/i, '').replace(/[^\w .()-]+/g, '_').trim().slice(0, 60) || 'sound';
+  const m = /\.(mp3|wav|ogg|oga|flac|m4a|opus)(?:$|[?#])/i.exec(url || '');
+  return base + '.' + (ext || (m ? m[1].toLowerCase() : 'mp3'));
+}
+async function libDownload(i) {
+  const r = libRows[i]; if (!r) return;
+  setLib('downloading "' + r.title + '"...');
+  try {
+    const resp = await libFetch(r.fileUrl, 60000), blob = await resp.blob();
+    if (blob.size > LIB.MAX_BYTES) throw new Error('the file is over 30 MB');
+    libSaveBlob(blob, libFileName(r.title, r.fileUrl));
+    setLib('Saved "' + r.title + '" to your downloads. License: ' + (r.license || 'unknown') + (libNeedsCredit(r.license) ? ' (credit ' + r.author + ')' : '') + '.', 'ok');
+  } catch (e) {
+    if (e instanceof TypeError) { window.open(r.fileUrl, '_blank', 'noopener'); setLib('This host does not let the page save the file, so it was opened in a new tab: use the browser menu (Save audio as...), or open the source page.', 'bad'); }
+    else setLib(libErr(e, 'the download'), 'bad');
+  }
 }
 async function libUse(i) {
   const r = libRows[i], slot = +$('libSlot').value; if (!r) return;
@@ -2222,6 +2243,7 @@ $('libResults').onclick = (e) => {
   const b = e.target.closest('button'), row = e.target.closest('.libItem'); if (!b || !row) return;
   const i = +row.dataset.i, a = b.dataset.a;
   if (a === 'play') { libStopPreview(); sndStopPreview(); libAudio = new Audio(libRows[i].fileUrl); libAudio.play().catch((err) => setLib('cannot play this file here: ' + err.message, 'bad')); }
+  else if (a === 'dl') libDownload(i);
   else if (a === 'stop') libStopPreview();
   else if (a === 'use') libUse(i);
 };
@@ -2251,13 +2273,14 @@ async function libRenderMine() {
   let est = ''; try { const e = await navigator.storage.estimate(), p = navigator.storage.persisted ? await navigator.storage.persisted() : false; est = ' &middot; browser quota ' + Math.round(e.quota / 1048576) + ' MB, ' + (p ? 'kept' : 'may be cleared if the disk is full: use Export JSON'); } catch (e) { /* no estimate */ }
   $('libStore').innerHTML = '(' + all.length + ' sound(s), ' + Math.round(kb) + ' KB' + est + ')';
   $('libMine').innerHTML = all.length ? all.map((r) => '<div class="libItem" data-id="' + esc(r.id) + '"><div class="t"><b>' + esc(r.title) + '</b><br><span class="mute">by ' + esc(r.author) + ' &middot; ' + esc(r.source || '') + ' &middot; ' + (r.seconds || 0).toFixed(1) + ' s, ' + Math.ceil((r.wav ? r.wav.length : 0) / 1024) + ' KB &middot; for ' + esc(r.slotName || '') + ' &middot; ' + esc((r.date || '').slice(0, 10)) + (r.sourceUrl ? ' &middot; <a href="' + esc(r.sourceUrl) + '" target="_blank" rel="noopener">source</a>' : '') + '</span><br>' + libBadge(r.license, r.licenseUrl) + '</div>' +
-    '<button class="ghost" data-a="prev">Preview</button><select data-a="slot">' + SOUND_SLOTS.map((d, k) => '<option value="' + k + '"' + (k === r.slot ? ' selected' : '') + '>' + esc(d.name) + '</option>').join('') + '</select><button data-a="put" title="Put this converted sound into the chosen slot, ready to send">Put in slot</button><button class="ghost" data-a="del">Remove</button></div>').join('')
+    '<button class="ghost" data-a="prev">Preview</button><button class="ghost" data-a="dlwav" title="Save the converted WAV (what the board gets)">Download WAV</button><select data-a="slot">' + SOUND_SLOTS.map((d, k) => '<option value="' + k + '"' + (k === r.slot ? ' selected' : '') + '>' + esc(d.name) + '</option>').join('') + '</select><button data-a="put" title="Put this converted sound into the chosen slot, ready to send">Put in slot</button><button class="ghost" data-a="del">Remove</button></div>').join('')
     : '<div class="mute">Nothing yet. Sounds you accept from the search are kept here, so you can send them again after a reflash or erase.</div>';
 }
 $('libMine').onclick = async (e) => {
   const b = e.target.closest('button'), row = e.target.closest('.libItem'); if (!b || !row) return;
   const rec = (await libAll()).find((r) => r.id === row.dataset.id); if (!rec) return;
-  if (b.dataset.a === 'prev') { const p = pcmOfWav(rec.wav); if (p) { libStopPreview(); sndPlayPcm(p.pcm, p.rate); } }
+  if (b.dataset.a === 'dlwav') { if (rec.wav) { libSaveBlob(new Blob([rec.wav], { type: 'audio/wav' }), libFileName(rec.title, '', 'wav')); setLib('Saved the converted WAV (' + Math.ceil(rec.wav.length / 1024) + ' KB, what the board gets).', 'ok'); } }
+  else if (b.dataset.a === 'prev') { const p = pcmOfWav(rec.wav); if (p) { libStopPreview(); sndPlayPcm(p.pcm, p.rate); } }
   else if (b.dataset.a === 'put') {
     if (sndBusy) { setLib('Wait: a sound is being sent.', 'bad'); return; }
     const slot = +row.querySelector('select').value;

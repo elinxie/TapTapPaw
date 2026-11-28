@@ -83,7 +83,7 @@ library below is the exception: sounds you accept from a library search are also
 #### Search a sound library
 
 **Search a sound library** (in the Sounds section) looks up free sounds without leaving the page. Type a query (duck quack, cat meow,
-click), pick a source and press Search. Each result shows title, author, license, duration and a Play button. **Use for slot** downloads
+click), pick a source and press Search. Each result shows title, author, license, duration and a Play button. **Download** saves the original file to your computer (Play previews it). **Use for slot** downloads
 the file in the browser and opens it in the same editor as **Choose file** (cut, trim silence, loudness, quality), so nothing changes
 about what is sent to the board.
 
@@ -93,7 +93,7 @@ about what is sent to the board.
   file and use **Choose file**. HTTP 429 means the anonymous rate limit was hit: wait (the message shows the wait when the server
   says it) and search again. The last results per query are cached in memory.
 - **My library** lists every sound you accepted from a search, with title, source, author, license, slot and date, and keeps the
-  converted WAV in the browser's IndexedDB (a few hundred KB at most). **Preview**, **Put in slot** (send it to the board again, for
+  converted WAV in the browser's IndexedDB (a few hundred KB at most). **Preview**, **Download WAV** (the converted file the board gets), **Put in slot** (send it to the board again, for
   example after a reflash or erase), **Remove**, **Export JSON** / **Import JSON** (backup, imported WAVs are validated) and **Copy
   credits** (author and license text for sounds that need attribution).
 - Browser storage is per site: the library lives under `elinxie.github.io` for this browser profile and is lost if site data is
