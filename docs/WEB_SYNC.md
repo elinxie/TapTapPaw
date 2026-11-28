@@ -100,6 +100,16 @@ about what is sent to the board.
   cleared. Export JSON is the backup. No account, key or token is used and nothing is uploaded anywhere except the search and download
   requests to the chosen source.
 
+**End padding (on by default).** The board stops its audio driver as soon as the last sample is queued, and the driver holds about
+4096 frames (0.26 s at 16 kHz, 0.5 s at 8 kHz) that are then lost. Without padding the last quarter second of every sound is cut and a
+sound shorter than that is silent or just a click. The editor adds 5120 frames of silence (10 KB) at the end so the whole sound plays;
+untick it only if you know the sound has its own silent tail.
+
+**Sound EQ in the log.** When you press Use, the page logs a line such as `sound Pet tap <- "quack": ... EQ ▁▁▂▇▁▁▁▁ (125/250/500/1k/2k/3k/4k/8k Hz)
+peak 90%, level -7 dB, first sound at 0 ms, 320 ms of silence at the end ... board plays all of it`. It shows the level, an 8-band
+spectrum of what will be sent, whether the sound is silent, and how much of the end the board would cut. The same line is under the
+editor's Result. It describes the file sent, not the speaker output.
+
 Button sounds: select a Button widget in the builder and set **Press sound** to Custom 1..4. The layout then needs firmware
 feature level 3; the page checks before sending.
 

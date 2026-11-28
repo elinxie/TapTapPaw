@@ -161,6 +161,7 @@
       <div class="row">
         <label style="min-width:0"><input type="checkbox" id="sndTrim" checked> trim silence</label>
         <label style="min-width:0"><input type="checkbox" id="sndNorm" checked> make it loud</label>
+        <label style="min-width:0" title="The board stops its audio driver the moment the last sample is queued, so the last 0.25-0.5 s of every sound is lost and a short sound can vanish. A little silence at the end (10 KB) makes the whole sound play."><input type="checkbox" id="sndPad" checked> end padding (10 KB)</label>
         <label style="min-width:0">Quality <select id="sndRate"><option value="16000">16 kHz (best)</option><option value="11025">11 kHz</option><option value="8000">8 kHz (smallest)</option></select></label>
       </div>
       <div class="mute" id="sndInfo"></div>
@@ -898,7 +899,7 @@ const PREVIEW_ART = {
 
 // ---- custom sounds (upload kind 3: a WAV in a sound slot, kept beside the originals). Pure functions, unit-tested in test-sounds.mjs ----
 // What the board plays: 16-bit mono PCM in a canonical 44-byte-header WAV, 8..24 kHz, at most 5 s. The page converts anything the browser can decode.
-const SND = { SLOTS: 15, ORIGINALS: 8, HEADER: 44, MAX_SECONDS: 5, RATE: 16000, RATES: [16000, 11025, 8000], RATE_MIN: 8000, RATE_MAX: 24000, SPARE_KB: 8, MIN_SAMPLES: 160 };
+const SND = { SLOTS: 15, ORIGINALS: 8, HEADER: 44, MAX_SECONDS: 5, RATE: 16000, RATES: [16000, 11025, 8000], RATE_MIN: 8000, RATE_MAX: 24000, SPARE_KB: 8, MIN_SAMPLES: 160, TAIL_FRAMES: 5120, DMA_FRAMES: 4096 };
 SND.MAX_BYTES = SND.HEADER + SND.MAX_SECONDS * SND.RATE * 2;
 // same order as SoundSlot in sketch/src/layout_core.h. original: the board's own file for the slot; slots 8..14 have none (built-in beep or click)
 const SOUND_SLOTS = [
@@ -2026,6 +2027,37 @@ async function sndOpenEditor(slot, name, raw, lib) {
   $('sndEditor').scrollIntoView({ block: 'nearest' });
   sndEditUpdate(true);
 }
+// -- sound analysis for the log: peak, level, tail silence and a small 8-band EQ, so a silent or cut-off sound can be told apart from a board problem
+function sndFft(re, im) { // in-place radix-2
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  for (let len = 2; len <= n; len <<= 1) { const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a); for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let k = 0; k < len / 2; k++) { const ur = re[i + k], ui = im[i + k], vr = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci, vi = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr; re[i + k] = ur + vr; im[i + k] = ui + vi; re[i + k + len / 2] = ur - vr; im[i + k + len / 2] = ui - vi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } } }
+}
+function sndAnalyze(pcm, rate, padFrames) { // pcm: Int16Array of the sound as sent (padding included); padFrames: how many trailing frames are padding
+  const n = pcm.length; if (!n) return null;
+  let peak = 0, ss = 0, first = -1, last = -1;
+  for (let i = 0; i < n; i++) { const a = Math.abs(pcm[i]); if (a > peak) peak = a; ss += pcm[i] * pcm[i]; if (a > 1000) { if (first < 0) first = i; last = i; } }
+  const N = 1024, nyq = rate / 2, edges = [0, 125, 250, 500, 1000, 2000, 3000, 4000, nyq].filter((e, i) => i === 0 || e <= nyq).map((e, i, a) => e), bands = new Array(edges.length - 1).fill(0), cnt = new Array(edges.length - 1).fill(0);
+  const frames = Math.max(1, Math.min(24, Math.floor(n / N))), hop = frames > 1 ? (n - N) / (frames - 1) : 0;
+  for (let f = 0; f < frames; f++) {
+    const re = new Float64Array(N), im = new Float64Array(N), o = Math.round(f * hop); let e = 0;
+    for (let i = 0; i < N; i++) { const v = (pcm[o + i] || 0) / 32768 * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)); re[i] = v; e += v * v; }
+    if (e < 1e-8) continue;
+    sndFft(re, im);
+    for (let k = 1; k < N / 2; k++) { const hz = k * rate / N; let b = edges.findIndex((x, i) => i < edges.length - 1 && hz >= x && hz < edges[i + 1]); if (b < 0) continue; const m = Math.hypot(re[k], im[k]) * 4 / N; bands[b] += m * m; cnt[b]++; }
+  }
+  const db = (x) => 10 * Math.log10(Math.max(x, 1e-12)), blocks = '\u2581\u2582\u2583\u2584\u2585\u2586\u2587\u2588';
+  const lv = bands.map((p, i) => cnt[i] ? db(p / cnt[i]) : -120), bars = lv.map((d) => blocks[Math.max(0, Math.min(7, Math.round((d + 70) / 60 * 7)))]).join('');
+  const dmaMs = Math.round(SND.DMA_FRAMES / rate * 1000), toMs = (fr) => Math.round(fr / rate * 1000);
+  const tailMs = last < 0 ? 0 : toMs(n - 1 - last), dur = toMs(n), cut = Math.max(0, dmaMs - tailMs);
+  return { peakPct: Math.round(peak / 327.68), rmsDb: Math.round(db(ss / n / 1073741824)), firstMs: first < 0 ? null : toMs(first), tailMs, durMs: dur, dmaMs, cutMs: Math.min(cut, Math.max(0, last < 0 ? 0 : toMs(last + 1))), bars, bandLabels: edges.slice(1).map((e) => e >= 1000 ? (e / 1000) + 'k' : String(Math.round(e))).join('/'), silent: last < 0 };
+}
+function sndEqLine(a) {
+  if (!a) return 'empty sound';
+  if (a.silent) return 'SILENT: no sample above 3% (peak ' + a.peakPct + '%)';
+  return 'EQ ' + a.bars + ' (' + a.bandLabels + ' Hz) peak ' + a.peakPct + '%, level ' + a.rmsDb + ' dB, first sound at ' + a.firstMs + ' ms, ' + a.tailMs + ' ms of silence at the end, total ' + a.durMs + ' ms' +
+    (a.cutMs > 0 ? '. BOARD CUTS the last ~' + a.cutMs + ' ms of sound (its audio buffer is ' + a.dmaMs + ' ms)' : '. board plays all of it (buffer ' + a.dmaMs + ' ms)');
+}
 function sndEditUpdate(reset) {
   const E = sndEdit; if (!E) return;
   const st = $('sndStart'), ln = $('sndLen');
@@ -2034,11 +2066,14 @@ function sndEditUpdate(reset) {
   E.len = Math.max(0.1, Math.min(+ln.value, SND.MAX_SECONDS, E.dur - E.start));
   const r = prepareSound(E.mono, E.rate, { start: E.start, length: E.len, trim: $('sndTrim').checked, normalize: $('sndNorm').checked });
   E.out = r;
-  const bytes = r.pcm.length >= SND.MIN_SAMPLES ? wavEncode(r.pcm, E.rate) : null; E.bytes = bytes;
+  const padOn = $('sndPad') ? $('sndPad').checked : false, padN = padOn && r.pcm.length >= SND.MIN_SAMPLES ? SND.TAIL_FRAMES : 0;
+  let outPcm = r.pcm; if (padN) { outPcm = new Int16Array(r.pcm.length + padN); outPcm.set(r.pcm); }
+  const bytes = r.pcm.length >= SND.MIN_SAMPLES ? wavEncode(outPcm, E.rate) : null; E.bytes = bytes; E.pcmOut = outPcm; E.padFrames = padN;
   $('sndStartV').textContent = E.start.toFixed(2) + ' s'; $('sndLenV').textContent = E.len.toFixed(2) + ' s of ' + E.dur.toFixed(1) + ' s';
   const kb = bytes ? Math.ceil(bytes.length / 1024) : 0;
-  let info = bytes ? 'Result: <b>' + r.seconds.toFixed(2) + ' s</b>, ' + (E.rate / 1000) + ' kHz mono, <b>' + kb + ' KB</b>' + (r.gain > 1.05 ? ', louder x' + r.gain.toFixed(1) : '') : '<span class="bad">nothing left to play: move Start or untick trim silence</span>';
+  let info = bytes ? 'Result: <b>' + r.seconds.toFixed(2) + ' s</b>' + (padN ? ' + ' + (padN / E.rate).toFixed(2) + ' s end padding' : '') + ', ' + (E.rate / 1000) + ' kHz mono, <b>' + kb + ' KB</b>' + (r.gain > 1.05 ? ', louder x' + r.gain.toFixed(1) : '') : '<span class="bad">nothing left to play: move Start or untick trim silence</span>';
   if (bytes && boardFreeKb !== null) info += soundBytesFit(bytes.length, boardFreeKb) ? ' (fits: board has ' + boardFreeKb + ' KB free)' : ' <span class="bad">(too big: the board has ' + boardFreeKb + ' KB free, 8 KB stay spare. Shorten it or lower the quality)</span>';
+  if (bytes) { E.eq = sndAnalyze(outPcm, E.rate, padN); info += '<br><span class="mute" style="font-family:monospace">' + esc(sndEqLine(E.eq)) + '</span>'; }
   $('sndInfo').innerHTML = info;
   for (const id of ['sndPlay', 'sndUse', 'sndUseSend']) $(id).disabled = !bytes;
   $('sndUseSend').disabled = !bytes || !active;
@@ -2051,7 +2086,7 @@ function sndDrawWave() {
   for (let x = 0; x < W; x++) { let mn = 0, mx = 0; for (let i = Math.floor(x * per), e = Math.min(E.mono.length, Math.floor((x + 1) * per)); i < e; i += Math.max(1, Math.floor(per / 12))) { const v = E.mono[i]; if (v < mn) mn = v; if (v > mx) mx = v; } g.fillRect(x, Hh / 2 - mx * Hh / 2, 1, Math.max(1, (mx - mn) * Hh / 2)); }
   g.fillStyle = 'rgba(249,201,121,.22)'; g.fillRect(E.start / E.dur * W, 0, E.len / E.dur * W, Hh);
 }
-for (const id of ['sndStart', 'sndLen', 'sndTrim', 'sndNorm']) $(id).oninput = () => sndEditUpdate(false);
+for (const id of ['sndStart', 'sndLen', 'sndTrim', 'sndNorm', 'sndPad']) $(id).oninput = () => sndEditUpdate(false);
 $('sndRate').onchange = async () => { // new rate: decode the same file again at that rate
   const E = sndEdit; if (!E) return;
   try { const rate = +$('sndRate').value; E.mono = await sndDecode(E.raw, rate); E.rate = rate; E.dur = E.mono.length / rate; sndEditUpdate(true); } catch (e) { setSnd(e.message, 'bad'); }
@@ -2063,7 +2098,7 @@ function sndUse() {
   const E = sndEdit; if (!E || !E.bytes) return false;
   sndStopPreview();
   snd[E.slot] = { bytes: E.bytes, name: E.name.replace(/\.[^.]+$/, '').slice(0, 32), seconds: E.out.seconds, rate: E.rate, pending: true };
-  const slot = E.slot; if (E.lib) libRecord(E, slot); sndEdit = null; $('sndEditor').hidden = true; renderSounds(); renderProps(true);
+  const slot = E.slot; log('sound ' + SOUND_SLOTS[slot].name + ' <- "' + snd[slot].name + '": ' + (E.bytes.length) + ' bytes, ' + (E.rate / 1000) + ' kHz. ' + sndEqLine(E.eq)); if (E.lib) libRecord(E, slot); sndEdit = null; $('sndEditor').hidden = true; renderSounds(); renderProps(true);
   return slot;
 }
 $('sndUse').onclick = () => { sndUse(); };
