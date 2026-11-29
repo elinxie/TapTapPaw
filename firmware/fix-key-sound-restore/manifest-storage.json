@@ -1,0 +1,16 @@
+{
+  "name": "TapTapPaw original sounds (storage only)",
+  "version": "1a856e0 (2026-11-29 00:36 UTC)",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32",
+      "parts": [
+        {
+          "path": "storage/littlefs.bin",
+          "offset": 2949120
+        }
+      ]
+    }
+  ]
+}

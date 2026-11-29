@@ -1,6 +1,34 @@
 {
   "channels": [
     {
+      "channel": "fix-key-sound-restore",
+      "branch": "fix/key-sound-restore",
+      "sha": "1a856e0f0e5766721d6b0fd8da1cc2ce602ecd69",
+      "built": "2026-11-29 00:36 UTC",
+      "flags": "-DINVERT_COLORS_DEFAULT=1",
+      "envs": [
+        {
+          "env": "esp32dev",
+          "label": "Standard (USB serial)",
+          "manifest": "firmware/fix-key-sound-restore/manifest-esp32dev.json",
+          "app_bytes": 1353904
+        },
+        {
+          "env": "esp32dev_wifi",
+          "label": "WiFi mode (NTP + weather, no computer)",
+          "manifest": "firmware/fix-key-sound-restore/manifest-esp32dev_wifi.json",
+          "app_bytes": 2076512
+        },
+        {
+          "env": "esp32dev_ble",
+          "label": "Bluetooth keyboard buttons",
+          "manifest": "firmware/fix-key-sound-restore/manifest-esp32dev_ble.json",
+          "app_bytes": 1735952
+        }
+      ],
+      "storage_manifest": "firmware/fix-key-sound-restore/manifest-storage.json"
+    },
+    {
       "channel": "main",
       "branch": "main",
       "sha": "7783bf7b0c77ea93af146ae6cc2cb1642e5f35c9",
