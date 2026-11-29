@@ -45,11 +45,15 @@ jobs:
         run: |
           ls -l sketch/.pio/build/${{ matrix.env }}/*.bin
           echo "### ${{ matrix.env }}: firmware.bin $(stat -c %s sketch/.pio/build/${{ matrix.env }}/firmware.bin) bytes" >> "$GITHUB_STEP_SUMMARY"
+      - name: Build storage image (original sounds)
+        if: matrix.env == 'esp32dev'
+        run: pio run -d sketch -e esp32dev -t buildfs
       - name: Collect bins
         run: |
           mkdir -p out
           cp sketch/.pio/build/${{ matrix.env }}/{bootloader,partitions,firmware}.bin out/
           cp ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin out/
+          if [ -f sketch/.pio/build/${{ matrix.env }}/littlefs.bin ]; then cp sketch/.pio/build/${{ matrix.env }}/littlefs.bin out/; fi
       - uses: actions/upload-artifact@v4
         with:
           name: fw-${{ matrix.env }}
@@ -82,6 +86,7 @@ jobs:
             --pages pages --branch "${GITHUB_REF_NAME}" --sha "${GITHUB_SHA}" \
             --flags="${PLATFORMIO_BUILD_FLAGS}" \
             --boot-app0 art/fw-esp32dev/boot_app0.bin \
+            --littlefs art/fw-esp32dev/littlefs.bin \
             --env esp32dev=art/fw-esp32dev \
             --env esp32dev_wifi=art/fw-esp32dev_wifi \
             --env esp32dev_ble=art/fw-esp32dev_ble

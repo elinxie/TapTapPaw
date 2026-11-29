@@ -118,7 +118,11 @@
       <esp-web-install-button id="fwInstall"><button slot="activate" id="fwBtn" disabled>Flash to board</button><span slot="unsupported" class="bad">This browser has no Web Serial. Use Chrome or Edge on desktop.</span><span slot="not-allowed" class="bad">Flashing needs https.</span></esp-web-install-button>
       <span class="mute" id="fwInfo"></span>
     </div>
-    <div class="mute">The page lets go of the board first (Disconnect), since only one tab can hold the serial port. Use the same Type as your board has now; the Standard type and the WiFi/Bluetooth types use different app partition sizes, but NVS and LittleFS keep their offsets either way.</div>
+    <div class="row">
+      <esp-web-install-button id="fwStorage"><button slot="activate" id="fwStorageBtn" disabled title="Writes the original connect, disconnect and weather sounds back into the board's storage. This replaces everything in LittleFS: your custom sounds, GIFs and pictures must be sent again. Settings and touch calibration are kept.">Restore original sounds</button><span slot="unsupported"></span><span slot="not-allowed"></span></esp-web-install-button>
+      <span class="mute">Use after a flash that wiped the board's storage. Leave "Erase device" unchecked. It replaces the board's stored sounds and pictures; send your own again afterwards.</span>
+    </div>
+    <div class="mute">The page lets go of the board first (Disconnect), since only one tab can hold the serial port. Use the same Type as your board has now; the Standard type and the WiFi/Bluetooth types use different app partition sizes, but NVS and LittleFS keep their offsets either way. When the installer shows an "Erase device" box, leave it unchecked: erasing wipes settings, touch calibration and every stored sound and picture (then use Restore original sounds).</div>
   </section>
 <script type="module" src="https://unpkg.com/esp-web-tools@10.1.0/dist/web/install-button.js?module"></script>
 <script>
@@ -140,20 +144,21 @@
     $('fwBtn').disabled = !e;
     if (!e) { $('fwInfo').textContent = ''; return; }
     $('fwInstall').setAttribute('manifest', e.manifest);
+    if (c.storage_manifest) { $('fwStorage').setAttribute('manifest', c.storage_manifest); $('fwStorageBtn').disabled = false; } else $('fwStorageBtn').disabled = true;
     $('fwInfo').textContent = `${c.branch} @ ${c.sha.slice(0, 7)}, built ${c.built}, app ${fmtKB(e.app_bytes)}`;
   }
   $('fwChannel').addEventListener('change', fillEnvs);
   $('fwEnv').addEventListener('change', pick);
   // Free the serial port before ESP Web Tools asks for it.
-  $('fwInstall').addEventListener('click', () => {
+  [$('fwInstall'), $('fwStorage')].forEach((el) => el.addEventListener('click', () => {
     const b = $('btnDisconnect');
     if (b && !b.disabled) { b.click(); if (typeof log === 'function') log('flash: disconnected so the installer can use the port'); }
-  }, true);
+  }, true));
   fetch('firmware/channels.json', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((j) => {
     chans = j.channels || [];
     const sel = $('fwChannel'); sel.innerHTML = '';
     chans.forEach((c) => { const o = document.createElement('option'); o.textContent = `${c.branch} (${c.sha.slice(0, 7)})`; sel.appendChild(o); });
-    const def = chans.findIndex((c) => c.branch === 'feature/timer-widgets'); if (def >= 0) sel.selectedIndex = def;
+    const def = chans.findIndex((c) => c.branch === 'main'); if (def >= 0) sel.selectedIndex = def;
     if (!chans.length) $('fwInfo').textContent = 'no builds published yet';
     fillEnvs();
   }).catch((e) => { $('fwChannel').innerHTML = '<option>none</option>'; $('fwInfo').textContent = 'no firmware list here (' + e.message + '). It exists on elinxie.github.io/TapTapPaw.'; });

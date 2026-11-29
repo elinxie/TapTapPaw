@@ -45,6 +45,7 @@ def main() -> None:
     ap.add_argument("--boot-app0", required=True, type=Path)
     ap.add_argument("--env", action="append", required=True, help="name=build_dir")
     ap.add_argument("--flags", default="-DINVERT_COLORS_DEFAULT=1")
+    ap.add_argument("--littlefs", type=Path, help="littlefs.bin built from sketch/data (storage restore image)")
     a = ap.parse_args()
 
     channel = a.channel or slug(a.branch)
@@ -70,8 +71,9 @@ def main() -> None:
         manifest = {
             "name": f"TapTapPaw {ENV_LABELS.get(name, name)}",
             "version": version,
-            # No erase option: erasing would delete NVS settings and LittleFS sounds/GIFs.
-            "new_install_prompt_erase": False,
+            # True = ESP Web Tools shows an unchecked "Erase device" box. With False it silently erases a board
+            # that has no Improv support (NVS settings, touch calibration, LittleFS sounds/GIFs).
+            "new_install_prompt_erase": True,
             "builds": [{
                 "chipFamily": "ESP32",
                 "parts": [{"path": f"{name}/{f}", "offset": off} for f, off in PARTS],
@@ -81,6 +83,19 @@ def main() -> None:
         envs.append({"env": name, "label": ENV_LABELS.get(name, name), "manifest": f"firmware/{channel}/manifest-{name}.json",
                      "app_bytes": (build / "firmware.bin").stat().st_size})
 
+    storage = None
+    if a.littlefs and a.littlefs.is_file():
+        sdir = chan_dir / "storage"
+        sdir.mkdir()
+        shutil.copy2(a.littlefs, sdir / "littlefs.bin")
+        (chan_dir / "manifest-storage.json").write_text(json.dumps({
+            "name": "TapTapPaw original sounds (storage only)",
+            "version": version,
+            "new_install_prompt_erase": True,  # leave the box unchecked: this writes only the LittleFS partition
+            "builds": [{"chipFamily": "ESP32", "parts": [{"path": "storage/littlefs.bin", "offset": 0x2D0000}]}],
+        }, indent=2) + "\n")
+        storage = f"firmware/{channel}/manifest-storage.json"
+
     idx_path = root / "channels.json"
     try:
         idx = json.loads(idx_path.read_text())
@@ -88,7 +103,7 @@ def main() -> None:
         idx = {"channels": []}
     idx["channels"] = [c for c in idx.get("channels", []) if c.get("channel") != channel]
     idx["channels"].insert(0, {"channel": channel, "branch": a.branch, "sha": a.sha, "built": built,
-                               "flags": a.flags, "envs": envs})
+                               "flags": a.flags, "envs": envs, "storage_manifest": storage})
     idx_path.write_text(json.dumps(idx, indent=2) + "\n")
     print(f"published channel {channel}: {', '.join(e['env'] for e in envs)}")
 

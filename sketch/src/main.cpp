@@ -434,7 +434,13 @@ void ui_toast(const char *text, uint32_t ms) { show_toast(text, ms); }
 static void handle_key_event(const KeyEvent &ev) {
   log_i("key event: key=%u type=%u", ev.key, ev.type);
   if (ev.type < KEY_EVT_PRESS || ev.type > KEY_EVT_COMBO_LONG) return;
-  run_key_action(keymap_action(ev.key, ev.type));
+  uint8_t act = keymap_action(ev.key, ev.type);
+  // a physical key tap plays that key's custom Button sound (Key1 -> Button sound 1, Key2 -> 2, Key3 -> 3) instead of the plain click
+  if (act == ACT_PAW_TAP && ev.type == KEY_EVT_PRESS && ev.key >= 1 && ev.key <= 3 && sound_has_custom(lc::SND_BUTTON1 + ev.key - 1)) {
+    click_mute_until = millis() + 400;
+    sound_play(lc::SND_BUTTON1 + ev.key - 1);
+  }
+  run_key_action(act);
   emit_key_event(ev.key, ev.type); // sent for every gesture, whatever it is mapped to
 }
 
