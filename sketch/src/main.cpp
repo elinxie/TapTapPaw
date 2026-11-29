@@ -91,6 +91,7 @@ static void audioTask(void *param) {
 
     FILE *fp = fopen(req.path, "rb");
     if (!fp) {
+      log_e("audio: cannot open %s", req.path);
       continue;
     }
 
@@ -146,6 +147,11 @@ static void audioTask(void *param) {
     }
 
     if (output && audio_i2s_active) {
+      // the last samples are still in the I2S DMA buffers (4 x 1024 frames): let them play out before the driver is removed
+      if (!audio_abort && audio_last_sample_rate > 0) {
+        uint32_t drain_ms = (4u * 1024u * 1000u) / audio_last_sample_rate + 20;
+        vTaskDelay(pdMS_TO_TICKS(drain_ms));
+      }
       output->stop();
       delete output;
       output = nullptr;
