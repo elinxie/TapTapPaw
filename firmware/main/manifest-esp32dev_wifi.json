@@ -1,6 +1,6 @@
 {
   "name": "TapTapPaw WiFi mode (NTP + weather, no computer)",
-  "version": "14f29db (2026-11-28 23:46 UTC)",
+  "version": "7783bf7 (2026-11-29 00:08 UTC)",
   "new_install_prompt_erase": false,
   "builds": [
     {
