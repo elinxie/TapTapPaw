@@ -1,7 +1,7 @@
 {
   "name": "TapTapPaw Standard (USB serial)",
-  "version": "7783bf7 (2026-11-29 00:08 UTC)",
-  "new_install_prompt_erase": false,
+  "version": "0c14099 (2026-11-29 00:41 UTC)",
+  "new_install_prompt_erase": true,
   "builds": [
     {
       "chipFamily": "ESP32",

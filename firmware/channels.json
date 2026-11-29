@@ -1,6 +1,34 @@
 {
   "channels": [
     {
+      "channel": "main",
+      "branch": "main",
+      "sha": "0c1409930dc13d37bd1d351d7bc10099358a7485",
+      "built": "2026-11-29 00:41 UTC",
+      "flags": "-DINVERT_COLORS_DEFAULT=1",
+      "envs": [
+        {
+          "env": "esp32dev",
+          "label": "Standard (USB serial)",
+          "manifest": "firmware/main/manifest-esp32dev.json",
+          "app_bytes": 1353904
+        },
+        {
+          "env": "esp32dev_wifi",
+          "label": "WiFi mode (NTP + weather, no computer)",
+          "manifest": "firmware/main/manifest-esp32dev_wifi.json",
+          "app_bytes": 2076512
+        },
+        {
+          "env": "esp32dev_ble",
+          "label": "Bluetooth keyboard buttons",
+          "manifest": "firmware/main/manifest-esp32dev_ble.json",
+          "app_bytes": 1735952
+        }
+      ],
+      "storage_manifest": "firmware/main/manifest-storage.json"
+    },
+    {
       "channel": "fix-key-sound-restore",
       "branch": "fix/key-sound-restore",
       "sha": "1a856e0f0e5766721d6b0fd8da1cc2ce602ecd69",
@@ -27,33 +55,6 @@
         }
       ],
       "storage_manifest": "firmware/fix-key-sound-restore/manifest-storage.json"
-    },
-    {
-      "channel": "main",
-      "branch": "main",
-      "sha": "7783bf7b0c77ea93af146ae6cc2cb1642e5f35c9",
-      "built": "2026-11-29 00:08 UTC",
-      "flags": "-DINVERT_COLORS_DEFAULT=1",
-      "envs": [
-        {
-          "env": "esp32dev",
-          "label": "Standard (USB serial)",
-          "manifest": "firmware/main/manifest-esp32dev.json",
-          "app_bytes": 1353856
-        },
-        {
-          "env": "esp32dev_wifi",
-          "label": "WiFi mode (NTP + weather, no computer)",
-          "manifest": "firmware/main/manifest-esp32dev_wifi.json",
-          "app_bytes": 2076448
-        },
-        {
-          "env": "esp32dev_ble",
-          "label": "Bluetooth keyboard buttons",
-          "manifest": "firmware/main/manifest-esp32dev_ble.json",
-          "app_bytes": 1735888
-        }
-      ]
     },
     {
       "channel": "fix-audio-drain",
