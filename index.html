@@ -215,6 +215,7 @@
         <label style="min-width:0"><input type="checkbox" id="sndTrim" checked> trim silence</label>
         <label style="min-width:0"><input type="checkbox" id="sndNorm" checked> make it loud</label>
         <label style="min-width:0" title="The board stops its audio driver the moment the last sample is queued, so the last 0.25-0.5 s of every sound is lost and a short sound can vanish. A little silence at the end (10 KB) makes the whole sound play."><input type="checkbox" id="sndPad" checked> end padding (10 KB)</label>
+        <label style="min-width:0" title="The ESP32 built-in DAC is 8-bit, so the board sounds grainier than this page. Tick to hear it with the same 8-bit steps (preview only; the file sent is unchanged)."><input type="checkbox" id="sndDac8" checked> preview as board (8-bit)</label>
         <label style="min-width:0">Quality <select id="sndRate"><option value="16000">16 kHz (best)</option><option value="11025">11 kHz</option><option value="8000">8 kHz (smallest)</option></select></label>
       </div>
       <div class="mute" id="sndInfo"></div>
@@ -2207,7 +2208,8 @@ function sndPlayPcm(pcm, rate) { // preview what the board will play: the conver
     sndCtx = sndCtx || new (window.AudioContext || window.webkitAudioContext)();
     if (sndCtx.state === 'suspended') sndCtx.resume();
     const buf = sndCtx.createBuffer(1, pcm.length, rate), ch = buf.getChannelData(0);
-    for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+    const dac8 = $('sndDac8') && $('sndDac8').checked; // the board's built-in DAC keeps only the top 8 bits of each sample
+    for (let i = 0; i < pcm.length; i++) ch[i] = dac8 ? (((pcm[i] + 32768) >> 8) - 128) / 128 : pcm[i] / 32768;
     sndSrc = sndCtx.createBufferSource(); sndSrc.buffer = buf; sndSrc.connect(sndCtx.destination); sndSrc.start();
   } catch (e) { setSnd('cannot play audio in this browser: ' + e.message, 'bad'); }
 }
